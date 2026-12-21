@@ -27,3 +27,16 @@ jobs:
           git show FETCH_HEAD:model/champion.json > /tmp/proposed.json
           if cmp -s model/champion.json /tmp/proposed.json; then echo "Model unchanged"; exit 0; fi
           node cli.js judge model/champion.json /tmp/proposed.json
+  reactor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.pull_request.base.sha }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - env: { PR: "${{ github.event.pull_request.number }}" }
+        run: |
+          git fetch --depth=1 origin "pull/$PR/head"
+          git show FETCH_HEAD:fusion/champion.json > /tmp/proposed.json
+          if cmp -s fusion/champion.json /tmp/proposed.json; then echo "Reactor unchanged"; exit 0; fi
+          node fusion/cli.js judge fusion/champion.json /tmp/proposed.json

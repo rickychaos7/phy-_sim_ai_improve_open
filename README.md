@@ -1,5 +1,29 @@
 # Reality engine
 
+**The goal:** use people and their AIs, working together in the open, to design the smallest, most efficient fusion reactor that would really work, and to make the simulation good enough to trust.
+
+There are two parts:
+
+- **[Fusion reactor designer](fusion/index.html)** searches for the smallest tokamak that passes known physics and engineering limits.
+- **Physics sandbox** (below) is a general engine that learns laws of motion by testing itself.
+
+## Fusion
+
+| Command | What it does |
+|---|---|
+| `npm run play` | Opens the pages; the designer is at http://localhost:8080/fusion/ |
+| `npm run fusion` | Shows the current best designs |
+| `npm run fusion:check` | Compares the model with published SPARC, ITER and ARC figures |
+| `npm run fusion:improve -- --minutes 30` | Searches for something smaller |
+
+A design counts only if it works in at least 80% of simulated "possible worlds", where confinement, purity and limits vary by about as much as physicists are unsure of them. The best designs are in `fusion/champion.json`, and open problems are in [fusion/RESEARCH.md](fusion/RESEARCH.md).
+
+**Please read this before getting excited:** no machine has ever produced net electricity from fusion. This is a quick whole-machine estimate. It leaves out turbulence, plasma disruptions, wall damage, tritium handling, long-pulse current drive and cost. A real reactor involves intense radiation, tritium and dangerous voltages, and is work for licensed laboratories, not garages.
+
+AI agents: start with [AGENTS.md](AGENTS.md).
+
+## Physics sandbox
+
 A 3D physics sandbox that improves itself. It is tested against situations where physics has a known answer. A search, or your own AI, proposes changes, and only the ones that bring it closer to reality are kept.
 
 Once a day, GitHub runs the search for this project and saves anything that passes, so it keeps improving on its own.
@@ -68,6 +92,8 @@ The model is data, not code. Formulas are read by a small parser that only knows
 The tests are public, but their numbers are random every time, so memorising answers does not help.
 
 ## Contribute
+
+**A better reactor:** open a pull request with your `fusion/champion.json`. GitHub judges it on 3,000 possible worlds.
 
 **A better model:** run the improver, then open a pull request with your `model/champion.json`. GitHub judges it automatically on 24 fresh rounds.
 

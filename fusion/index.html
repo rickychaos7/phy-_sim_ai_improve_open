@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Fusion reactor designer</title>
+<meta name="claude:search" content="An interactive designer for compact tokamak fusion reactors. Change size, magnets, current, density and temperature and a 3D cutaway rebuilds beside a person for scale, while the page works out fusion power, net electricity, ten safety and physics limits, and the chance the design would work. It can search for the smallest working reactor and compares SPARC, ARC and ITER. Pale ice background with hot pink plasma. Also called a fusion simulator or tokamak systems code.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e4f5fa);--soft:light-dark(#3b5a66,#9fc3cf);--line:light-dark(#a9cedb,#24505f);--key:light-dark(#c9e5ee,#0f3645);--hot:light-dark(#d4005f,#ff5c9c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,b.num{font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.05;margin:0;font-weight:500}
+button,input{font:inherit;color:inherit}button{min-height:44px;padding:0 16px;border:0;border-radius:6px;background:var(--key);font-weight:600;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}button.go{background:var(--hot);color:light-dark(#fff,#06222e)}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}[hidden]{display:none!important}
+.band{padding-inline:max(16px,3.5vw);max-width:1360px;margin:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script>
+</head><body>
+<style>
+header{padding-top:24px}h1{font-size:clamp(30px,4.4vw,48px)}header p{margin:8px 0 14px;max-width:64ch}
+.keys{display:flex;flex-wrap:wrap;gap:8px}
+#top{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:8px 40px;align-items:center;padding-block:8px 28px}
+#view{height:min(62vh,560px);min-height:340px;touch-action:none;position:relative}#view canvas{display:block}
+#verdict{font-size:clamp(24px,2.8vw,34px);margin-bottom:14px}
+#nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}#nums b{font-size:clamp(26px,3vw,36px);display:block;font-variant-numeric:tabular-nums}#nums span{color:var(--soft);font-size:15px}
+#nums .hot b{color:var(--hot)}
+@media(max-width:680px){#top{grid-template-columns:minmax(0,1fr)}#view{height:46vh;min-height:300px}}
+</style>
+<header class="band"><h1>Fusion reactor designer</h1><p>Shrink a tokamak as far as physics allows. Nobody has built a net-electricity fusion plant yet; this estimates which designs could be one.</p>
+<div class="keys" id="goals"></div></header>
+<section class="band" id="top"><div id="view" role="img" aria-label="3D cutaway of the reactor with a person for scale"></div>
+<div><h2 id="verdict" role="status">Loading…</h2><div id="nums"></div></div></section>
+<style>
+#work{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px clamp(28px,5vw,72px);padding-block:32px;border-top:1px solid var(--line)}h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:12px}
+.dial{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;margin-bottom:8px}.dial output{font-weight:600;font-variant-numeric:tabular-nums}.dial input{grid-column:1/-1;width:100%;height:32px;accent-color:var(--hot);margin:0}
+.dial small{grid-column:1/-1;color:var(--soft);font-size:14px;margin-top:-4px}
+.chk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;margin-bottom:12px}.chk span:nth-child(2){font-variant-numeric:tabular-nums}.chk .bar{grid-column:1/-1;height:10px;background:var(--key);position:relative}.chk i{display:block;height:100%;background:var(--ink)}.chk.bad i,.chk.bad span:nth-child(2){background:var(--hot)}.chk.bad span:nth-child(2){background:none;color:var(--hot);font-weight:600}
+#say{margin:12px 0 0;min-height:1.5em}
+@media(max-width:680px){#work{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="work"><div><h2>Change the design</h2><div id="dials"></div><div class="keys"><button class="go" id="hunt">Find a smaller one</button><button id="idea" hidden>Ask Claude for a design</button><button id="copy">Copy design</button></div><p id="say" role="status"></p></div>
+<div><h2>What stops it shrinking</h2><p style="margin:0 0 14px;color:var(--soft)">Full bar means the limit is reached.</p><div id="checks"></div></div></section>
+<style>
+#cmp{padding-block:32px;border-top:1px solid var(--line)}.m{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:4px 16px;align-items:center;margin-bottom:12px}.m div{height:26px;background:var(--ink)}.m.me div{background:var(--hot)}.m small{color:var(--soft);display:block;font-size:14px}
+#notes{padding-block:28px 48px;border-top:1px solid var(--line)}#notes p{max-width:70ch;margin:0 0 12px}a{color:inherit}
+</style>
+<section class="band" id="cmp"><h2>Width across the magnets</h2><div id="rows"></div></section>
+<section class="band" id="notes"><h2>How far to trust this</h2>
+<p>This is a quick whole-machine estimate. Run on SPARC, ITER and ARC, it gets fusion power within about 10% of the published figures. The energy gain Q is much shakier: ITER's comes out near 27 where 10 is planned, because Q depends on a small difference between large numbers.</p>
+<p>It leaves out turbulence, sudden plasma crashes, wall damage, making and handling tritium, driving the current for long periods, and cost. “Chance” covers only the unknowns in this model, so the real odds are lower.</p>
+<p>Sources: <a href="https://doi.org/10.1017/S0022377820001257">SPARC overview (2020)</a>, <a href="https://arxiv.org/abs/1409.3540">ARC study (2015)</a>, <a href="https://doi.org/10.1063/1.4923266">Freidberg and others on reactor sizing (2015)</a>, and the Bosch-Hale fusion rates (1992).</p></section>
+<script type="module" onerror="document.getElementById('verdict').textContent='The graphics library could not load. Check your connection and reload.'">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { DESIGN, ASSUME, MACHINES, analyse } from './tokamak.js';
+import { GOALS, operate, grade, validate } from './design.js';
+import { readModel } from '../improve/ai.js';
+const $ = i => document.getElementById(i);
+const saved = await (await fetch('./champion.json')).json();
+let goal = 'plant', design = { ...saved[goal] }, id = 0, sure = null;
+const best = { ...saved };
+
+// ---- the reactor, drawn to scale
+const view = $('view'), gl = new THREE.WebGLRenderer({ antialias: true, alpha: true }); gl.setPixelRatio(Math.min(devicePixelRatio, 2)); view.append(gl.domElement);
+const stage = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, 1, 0.1, 400), orbit = new OrbitControls(cam, gl.domElement); orbit.enableZoom = false; orbit.enablePan = false; orbit.maxPolarAngle = 1.55;
+stage.add(new THREE.HemisphereLight(0xffffff, 0x7fb4c6, 2.4)); const key = new THREE.DirectionalLight(0xffffff, 2.5); key.position.set(-6, 12, 9); stage.add(key);
+const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.5, side: THREE.DoubleSide, ...o });
+const M = { plasma: mat(0xff2e7e, { emissive: 0xff2e7e, emissiveIntensity: 0.75, transparent: true, opacity: 0.92 }), blanket: mat(0x8fc3d4), coil: mat(0x0b4257, { metalness: 0.25 }), core: mat(0xd9a441, { metalness: 0.4, roughness: 0.35 }), man: mat(0xf4fbfd, { emissive: 0x335560, emissiveIntensity: 0.3 }), floor: new THREE.MeshBasicMaterial({ color: 0x5b9db3, transparent: true, opacity: 0.22 }) };
+const reactor = new THREE.Group(); stage.add(reactor); const START = Math.PI * 0.62, SWEEP = Math.PI * 1.42;
+const dee = (R, a, k, n = 48) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n * 2 * Math.PI; return new THREE.Vector2(Math.max(0.02, R + a * Math.cos(t + 0.35 * Math.sin(t))), k * a * Math.sin(t)); });
+function draw(r) {
+  reactor.traverse(o => o.geometry?.dispose()); reactor.clear(); const { R, a, kappa: k } = design, b = GOALS[goal].assume.blanket ?? ASSUME.blanket, w = Math.min(1.5, Math.max(0.08, Number.isFinite(r.coil) ? r.coil : 1.5));
+  const ring = (pts, m, s = START, l = SWEEP) => reactor.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 96, s, l), m));
+  ring(dee(R, a, k), M.plasma, START - 0.25, SWEEP + 0.5);
+  const inner = dee(R, a * 1.06, k), outer = inner.map(p => { const d = p.clone().sub(new THREE.Vector2(R, 0)), out = 1 + (b * (d.x > 0 ? 1.2 : 1)) / Math.max(0.01, d.length()); return new THREE.Vector2(Math.max(0.03, R + d.x * out), d.y * out); });
+  ring(inner, M.blanket); ring(outer, M.blanket);
+  for (const at of [START, START + SWEEP]) { const g = new THREE.Shape(outer); g.holes.push(new THREE.Path(inner)); const cap = new THREE.Mesh(new THREE.ShapeGeometry(g), M.blanket); cap.rotation.y = at - Math.PI / 2; reactor.add(cap); }
+  const x0 = Math.max(0.04, R - a - b), x1 = R + a + b * 1.2, h = k * a + b * 1.05, box = (l, r2, t) => { const c = Math.min((r2 - l) * 0.42, t * 0.8), s = new THREE.Shape(); s.moveTo(l, -t); s.lineTo(r2 - c, -t); s.quadraticCurveTo(r2, -t, r2, -t + c); s.lineTo(r2, t - c); s.quadraticCurveTo(r2, t, r2 - c, t); s.lineTo(l, t); s.closePath(); return s; };
+  const l = Math.max(0.02, x0 - w), shape = box(l, x1 + w, h + w); shape.holes.push(box(x0, x1, h)); const deep = Math.min(0.55, 0.34 * x0), geo = new THREE.ExtrudeGeometry(shape, { depth: deep, bevelEnabled: false, curveSegments: 16 }); geo.translate(0, 0, -deep / 2);
+  for (let i = 0; i < 18; i++) { const t = (i + 0.5) / 18 * 2 * Math.PI, u = (t - START + 4 * Math.PI) % (2 * Math.PI); if (u > SWEEP) continue; const c = new THREE.Mesh(geo, M.coil); c.rotation.y = t - Math.PI / 2; reactor.add(c); }
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(Math.max(0.03, l * 0.92), Math.max(0.03, l * 0.92), 2 * h, 40), M.core); reactor.add(core);
+  const bottom = -(h + w), side = x1 + w, man = new THREE.Group(), add = (g, y, x = 0) => { const m = new THREE.Mesh(g, M.man); m.position.set(x, y, 0); man.add(m); };
+  add(new THREE.CapsuleGeometry(0.075, 0.7, 6, 12), 0.43, -0.09); add(new THREE.CapsuleGeometry(0.075, 0.7, 6, 12), 0.43, 0.09); add(new THREE.CapsuleGeometry(0.17, 0.4, 6, 16), 1.18); add(new THREE.SphereGeometry(0.115, 20, 16), 1.63); add(new THREE.CapsuleGeometry(0.05, 0.55, 6, 10), 1.1, -0.25); add(new THREE.CapsuleGeometry(0.05, 0.55, 6, 10), 1.1, 0.25);
+  man.position.set(side * 0.72, bottom, side * 0.98); reactor.add(man);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(side * 1.3, 64), M.floor); floor.rotation.x = -Math.PI / 2; floor.position.y = bottom; reactor.add(floor);
+  const far = Math.max(side, (h + w) * 1.1) * 3.8 * Math.max(1, 1.25 / cam.aspect), dir = cam.position.lengthSq() ? cam.position.clone().normalize() : new THREE.Vector3(0.25, 0.42, 1).normalize(); cam.position.copy(dir.multiplyScalar(far)); orbit.update(); paint();
+}
+const paint = () => gl.render(stage, cam); orbit.addEventListener('change', paint);
+const fit = () => { const w = view.clientWidth, h = view.clientHeight; gl.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); refresh(); };
+
+// ---- numbers
+const lab = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+let hunting = false, wait;
+const f = (x, d = 0) => Number.isFinite(x) ? x.toLocaleString('en', { maximumFractionDigits: d, minimumFractionDigits: d }) : '∞';
+function refresh() {
+  const run = operate(design, goal), r = run ?? grade(design, goal); shownWidth = r.width;
+  $('verdict').textContent = run ? 'Passes every check' : r.checks.every(c => c.ok) ? 'Not enough power' : 'Breaks a limit';
+  $('nums').innerHTML = [['hot', goal === 'plant' ? f(r.net) + ' MW' : f(Math.max(0, r.Q), 1), goal === 'plant' ? 'electricity left over' : 'energy gain (fusion ÷ heating)'], ['', sure === null ? '…' : f(sure * 100) + '%', 'chance, counting only this model’s unknowns'], ['', f(r.width, 1) + ' m', 'width across the magnets'], ['', f(r.fusion) + ' MW', 'fusion power'], ['', f(r.Bcoil, 1) + ' T', 'field at the inner magnet'], ['', f(((run?.point.T ?? design.T) * 11.6)) + 'M °C', 'average plasma temperature']].map(([c, v, t]) => `<div class="${c}"><b class="num">${v}</b><span>${t}</span></div>`).join('');
+  $('checks').innerHTML = [...r.checks].sort((x, y) => y.use - x.use).map(c => `<div class="chk ${c.ok ? '' : 'bad'}"><span>${c.name}</span><span>${c.use >= 9 ? 'fails' : f(c.use * 100) + '%'}</span><div class="bar"><i style="width:${Math.min(100, c.use * 100)}%"></i></div></div>`).join('');
+  const rows = [['This design', r.width, 1], ...Object.entries(MACHINES).map(([n, m]) => [n, analyse(m.design, m.assume).width, 0])].filter(x => Number.isFinite(x[1])), top = Math.max(...rows.map(x => x[1])), NOTE = { SPARC: 'being built, first plasma aimed at 2027', ITER: 'being built in France', ARC: '2015 power plant study' };
+  $('rows').innerHTML = rows.sort((x, y) => x[1] - y[1]).map(([n, w, me]) => `<div class="m ${me ? 'me' : ''}"><span>${n}, ${f(w, 1)} m<small>${NOTE[n] ?? ''}</small></span><div style="width:${w / top * 100}%"></div></div>`).join('');
+  for (const k in DESIGN) { $(k).value = design[k]; $(k + 'o').textContent = `${f(design[k], 2)} ${DESIGN[k].unit}`; }
+  draw(r);
+}
+let shownWidth = 0;
+const ask = () => { sure = null; clearTimeout(wait); wait = setTimeout(() => lab.postMessage({ type: 'chance', id: ++id, design, goal }), 250); };
+const use = d => { design = { ...d }; ask(); refresh(); };
+const LABEL = { R: 'Ring radius', a: 'Plasma half-width', kappa: 'Plasma height ÷ width', B: 'Magnetic field at the plasma', I: 'Plasma current', fG: 'Density, share of the limit', T: 'Temperature setting' };
+$('dials').innerHTML = Object.entries(DESIGN).map(([k, l]) => `<div class="dial"><label for="${k}">${LABEL[k]}</label><output id="${k}o" for="${k}"></output><input type="range" id="${k}" min="${l.min}" max="${k === 'R' ? 7 : l.max}" step="0.01"></div>`).join('');
+for (const k in DESIGN) $(k).oninput = e => { stop(); use({ ...design, [k]: +e.target.value }); };
+$('goals').innerHTML = Object.entries(GOALS).map(([k, g]) => `<button data-g="${k}">${g.name}</button>`).join('') + '<button data-m="SPARC">Show SPARC</button><button data-m="ARC">Show ARC</button>';
+const mark = () => $('goals').querySelectorAll('[data-g]').forEach(b => b.setAttribute('aria-pressed', b.dataset.g === goal));
+$('goals').onclick = e => { const b = e.target.closest('button'); if (!b) return; stop(); if (b.dataset.g) { goal = b.dataset.g; use(best[goal]); $('say').textContent = `Goal: ${GOALS[goal].about}.`; } else { goal = b.dataset.m === 'SPARC' ? 'science' : 'plant'; use(MACHINES[b.dataset.m].design); $('say').textContent = b.dataset.m === 'ARC' ? 'ARC assumed 1.8 times better confinement than this page does, so it falls short here.' : 'This is SPARC’s published design, run through this page’s simpler model.'; } mark(); };
+function stop() { if (hunting) { hunting = false; lab.postMessage({ type: 'hunt', on: false }); } $('hunt').textContent = 'Find a smaller one'; }
+$('hunt').onclick = () => { if (hunting) return stop(); hunting = true; $('hunt').textContent = 'Stop searching'; $('say').textContent = 'Searching for something smaller that still works at least 80% of the time…'; lab.postMessage({ type: 'hunt', on: true, goal, best: best[goal] }); };
+lab.onmessage = ({ data: d }) => {
+  if (d.type === 'chance' && d.id === id) { sure = d.chance; refresh(); }
+  if (d.type === 'better' && d.goal === goal && hunting) { best[goal] = d.design; use(d.design); $('say').textContent = `Found a smaller one, ${f(shownWidth, 2)} m wide. Still searching…`; }
+  if (d.type === 'tries' && hunting && !$('say').textContent.startsWith('Found')) $('say').textContent = `${d.tries} full searches done, nothing smaller yet. The starting design is already hard to beat.`;
+};
+lab.onerror = () => { $('say').textContent = 'The search could not start in this browser. The dials still work.'; };
+$('copy').onclick = async () => { const t = JSON.stringify(design); try { await navigator.clipboard.writeText(t); $('say').textContent = 'Design copied.'; } catch { $('say').textContent = t; } };
+mark(); ask(); const watch = new ResizeObserver(fit); watch.observe(view); fit();
+
+const sample = await window.claude?.use?.('sample').catch(() => null);
+if (sample) { $('idea').hidden = false; $('idea').onclick = async () => {
+  stop(); $('idea').disabled = true; $('say').textContent = 'Claude is thinking…';
+  const r = operate(design, goal) ?? grade(design, goal);
+  try {
+    const d = validate(readModel((await sample(`You are designing a compact D-T tokamak. Goal: ${GOALS[goal].about}. Make it as narrow as possible while passing every check, with some margin for unknowns.\nCurrent design: ${JSON.stringify(design)}\nWidth ${r.width.toFixed(2)} m, fusion ${r.fusion.toFixed(0)} MW, net electricity ${r.net.toFixed(0)} MW.\nChecks (1 is the limit): ${r.checks.map(c => `${c.name} ${c.use.toFixed(2)}`).join('; ')}\nYou may set: ${Object.entries(DESIGN).map(([k, l]) => `${k} (${l.min} to ${l.max} ${l.unit}; ${l.about})`).join('; ')}\nReply with only the JSON object with those seven numbers.`, { cache: false })).text));
+    use(d); $('say').textContent = `Claude's design is ${f(shownWidth, 2)} m wide. The bars show how it does.`;
+  } catch (e) { $('say').textContent = `That did not work: ${e?.message ?? e}`; }
+  $('idea').disabled = false; }; }
+window.ready = true;
+</script></body></html>

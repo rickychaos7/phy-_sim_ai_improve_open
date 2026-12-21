@@ -1,12 +1,15 @@
 {
   "name": "reality-engine",
-  "version": "0.2.0",
-  "description": "A physics simulator that improves itself by testing against reality",
+  "version": "0.3.0",
+  "description": "Self-improving physics and compact fusion reactor design, tested against reality",
   "scripts": {
     "score": "node cli.js score",
     "improve": "node cli.js improve",
     "test": "node --test",
-    "play": "node web/serve.js"
+    "play": "node web/serve.js",
+    "fusion": "node fusion/cli.js show",
+    "fusion:check": "node fusion/cli.js check",
+    "fusion:improve": "node fusion/cli.js improve"
   },
   "keywords": [],
   "author": "",

@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { analyse, reactivity, MACHINES } from '../fusion/tokamak.js';
+import { Shrink, grade, chance, judge, operate, validate } from '../fusion/design.js';
+import { rng } from '../reality/tests.js';
+const near = (a, b, tol, what) => assert.ok(Math.abs(a / b - 1) <= tol, `${what}: ${a} vs ${b}`);
+
+test('D-T fusion rate matches the published Bosch-Hale table', () => { near(reactivity(10), 1.136e-22, 0.01, '10 keV'); near(reactivity(20), 4.33e-22, 0.01, '20 keV'); });
+test('one SPARC-sized point checked by hand', () => {
+  const r = analyse(MACHINES.SPARC.design, { blanket: 0.28, peakN: 1, peakT: 1 });
+  near(r.volume, 20.77, 0.01, 'volume'); near(r.Bcoil, 12.2 * 1.85 / 1.0, 0.01, 'coil field');
+  // (0.85 * 3.155e20 / 2)^2 * <sv>(7.3 keV) * 20.8 m^3 * 17.59 MeV
+  near(r.fusion, (0.85 * 3.1537e20 / 2) ** 2 * reactivity(7.3) * 20.77 * 17.59 * 1.602e-19, 0.01, 'fusion');
+});
+test('published machines come out close', () => {
+  for (const [name, m] of Object.entries(MACHINES)) { const r = analyse(m.design, m.assume); near(r.fusion, m.real.fusion, 0.15, `${name} fusion`); near(r.betaN, m.real.betaN, 0.2, `${name} pressure`); if (m.real.tau) near(r.tau, m.real.tau, 0.25, `${name} confinement`); if (m.real.q95) near(r.q95, m.real.q95, 0.05, `${name} q95`); }
+});
+test('energy is conserved', () => { const r = analyse(MACHINES.ARC.design, MACHINES.ARC.assume); near(r.alpha + r.neutron, r.fusion, 1e-9, 'split'); near(r.alpha + r.heating, r.loss, 1e-9, 'balance'); assert.ok(r.net < r.gross && r.gross < r.heat); });
+test('impossible machines are refused', () => {
+  assert.throws(() => validate({ R: 1 })); assert.throws(() => validate({ ...MACHINES.ITER.design, magic: 1 }));
+  for (const d of [{ R: 0.5, a: 0.2, kappa: 1.8, B: 12, I: 5, fG: 0.9, T: 10 }, { ...MACHINES.ARC.design, B: 16 }]) assert.equal(operate(d, 'plant'), null);
+  assert.ok(!judge(null, { R: 0.5, a: 0.2, kappa: 1.8, B: 12, I: 5, fG: 0.9, T: 10 }, 'plant', rng(1), 20).ok);
+});
+test('the search finds a design that works, and reliability is repeatable', () => {
+  const s = new Shrink('plant', rng(4)); for (let i = 0; i < 300; i++) s.step();
+  assert.ok(grade(s.best, 'plant').works); assert.equal(chance(s.best, 'plant', rng(2), 40), chance(s.best, 'plant', rng(2), 40));
+});
