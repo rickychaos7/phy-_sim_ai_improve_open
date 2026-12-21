@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { analyse, chance } from '../fusion/stellarator/plant.js';
+import { rng } from '../reality/tests.js';
+const read = f => JSON.parse(readFileSync(new URL(`../fusion/stellarator/${f}`, import.meta.url))), near = (a, b, tol, what) => assert.ok(Math.abs(a / b - 1) <= tol, `${what}: ${a} vs ${b}`);
+const sets = read('magnets.json'), best = read('champion.json'), magnet = sets.find(m => m.id === best.magnet);
+
+test('agrees with the PROCESS stellarator example', () => {
+  const r = analyse({ R: 26.68, B: 4.69, n: 1.734, T: 5.67, breed: 0.3, be: 0.03, shield: 0.4 }, magnet, { a: 2.167, shape: { twist: 1 }, H: 1.054 });
+  near(r.fusion, 2973, 0.1, 'fusion'); near(r.tau, 3.04, 0.1, 'confinement'); near(r.beta, 4, 0.05, 'pressure');
+});
+test('the best stellarator passes, and its published chance is repeatable', () => { assert.ok(analyse(best.design, magnet).works); near(chance(best.design, magnet, rng(3), 1000), best.chance, 0.08, 'chance'); });
+test('leaky magnets and weak steel are refused', () => {
+  assert.ok(!analyse(best.design, { ...magnet, lost: 0.2 }).works); assert.ok(!analyse(best.design, magnet, { steel: 6 }).works);
+});

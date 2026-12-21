@@ -45,10 +45,17 @@ header{padding-top:24px}h1{font-size:clamp(30px,4.4vw,48px)}header p{margin:8px 
 #cmp{padding-block:32px;border-top:1px solid var(--line)}.m{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:4px 16px;align-items:center;margin-bottom:12px}.m div{height:26px;background:var(--ink)}.m.me div{background:var(--hot)}.m small{color:var(--soft);display:block;font-size:14px}
 #notes{padding-block:28px 48px;border-top:1px solid var(--line)}#notes p{max-width:70ch;margin:0 0 12px}a{color:inherit}
 </style>
+<style>
+#twist{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px 40px;align-items:center;padding-block:32px;border-top:1px solid var(--line)}#twist header{grid-column:1/-1;padding:0}#coils{height:min(56vh,480px);min-height:300px;touch-action:none}#coils canvas{display:block}
+#tw{display:grid;gap:14px;margin:0}#tw b{font-size:clamp(26px,3vw,36px);display:block}#tw span{color:var(--soft);font-size:15px}#tw .hot b{color:var(--hot)}#tws{margin:14px 0 0}
+@media(max-width:680px){#twist{grid-template-columns:minmax(0,1fr)}#coils{height:42vh}}
+</style>
+<section class="band" id="twist"><header><h2>Holding plasma with twisted magnets</h2><p>A stellarator bends its magnets so their field alone holds the plasma, with no large current pushed through it. These shapes were optimised with SIMSOPT.</p><div class="keys" id="shapes"></div></header>
+<div id="coils" role="img" aria-label="3D view of the magnet coils around the plasma"></div><div><div id="tw"></div><p id="tws" role="status"></p></div></section>
 <section class="band" id="cmp"><h2>Width across the magnets</h2><div id="rows"></div></section>
 <section class="band" id="notes"><h2>How far to trust this</h2>
 <p>This is a quick whole-machine estimate. Run on SPARC, ITER and ARC, it gets fusion power within about 10% of the published figures. Energy gain is shakier: using the same rules as ITER's designers, ITER comes out at 8 where 10 is planned. Gain depends on how well the plasma holds heat, which experts still estimate with competing formulas, so each possible world picks one.</p>
-<p>It now counts heat radiated by the plasma, but leaves out turbulence, sudden plasma crashes, wall damage, handling tritium, driving the current for long periods, and cost. “Chance” covers only the unknowns in this model, so the real odds are lower.</p>
+<p>Electricity use and magnet strength were corrected after running our best design through PROCESS, the UK fusion authority’s code, which showed the plant using more power than it made. The page still leaves out turbulence, how long each pulse can last, magnet burn-out protection, sudden plasma crashes, wall damage, handling tritium, driving the current for long periods, and cost. “Chance” covers only the unknowns in this model, so the real odds are lower.</p>
 <p>The fuel-making layer and magnet shield come from our own 3D neutron calculations with OpenMC, the open-source code used by research labs. They leave out pipes, ports and the exhaust, and a tungsten boride shield this large is unproven.</p>
 <p>Sources: <a href="https://doi.org/10.1017/S0022377820001257">SPARC overview (2020)</a>, <a href="https://arxiv.org/abs/1409.3540">ARC study (2015)</a>, <a href="https://doi.org/10.1063/1.4923266">Freidberg and others on reactor sizing (2015)</a>, and the Bosch-Hale fusion rates (1992).</p></section>
 <script type="module" onerror="document.getElementById('verdict').textContent='The graphics library could not load. Check your connection and reload.'">
@@ -123,6 +130,26 @@ lab.onmessage = ({ data: d }) => {
 lab.onerror = () => { $('say').textContent = 'The search could not start in this browser. The dials still work.'; };
 $('copy').onclick = async () => { const t = JSON.stringify(design); try { await navigator.clipboard.writeText(t); $('say').textContent = 'Design copied.'; } catch { $('say').textContent = t; } };
 mark(); ask(); const watch = new ResizeObserver(fit); watch.observe(view); fit();
+
+// ---- twisted magnets: shapes and test results from fusion/stellarator
+try {
+  const [shapes, sets] = await Promise.all(['shapes', 'magnets'].map(async n => (await fetch(`./stellarator/${n}.json`)).json()));
+  const PICK = [['QA-round', 'Round magnets', 'QA', 'All 300 test particles escaped. Plain round magnets do not make the field this plasma needs.'], ['QA-4-0.35-6', 'Two-fold twist', 'QA', 'Holds fast particles and leaves the most room, but its magnets store so much energy that no plant up to 30 m wide passed our checks.'], ['QH-5-0.13-3.2', 'Four-fold twist', 'QH', 'Holds fast particles with the least magnetic energy. The space for a blanket is tight, so the plant must be large.']];
+  const box = $('coils'), gl2 = new THREE.WebGLRenderer({ antialias: true, alpha: true }); gl2.setPixelRatio(Math.min(devicePixelRatio, 2)); box.append(gl2.domElement);
+  const st = new THREE.Scene(), c2 = new THREE.PerspectiveCamera(35, 1, 0.1, 50), o2 = new OrbitControls(c2, gl2.domElement), all = new THREE.Group(); o2.enableZoom = o2.enablePan = false; c2.position.set(0, 3.2, 4.2); o2.update(); st.add(new THREE.HemisphereLight(0xffffff, 0x7fb4c6, 2.4), all); const l2 = new THREE.DirectionalLight(0xffffff, 2.5); l2.position.set(-3, 6, 4); st.add(l2);
+  const paint2 = () => gl2.render(st, c2), steel = mat(0x2f7f9c, { metalness: 0.2 }); o2.addEventListener('change', paint2);
+  const show = i => {
+    const [name, , kind, words] = PICK[i], m = sets.find(x => x.id === name), p = shapes.plasma[kind], nu = 96, nv = 32; all.traverse(o => o.geometry?.dispose()); all.clear();
+    const g = new THREE.BufferGeometry(), at = [], idx = []; for (let k = 0; k < p.length; k += 3) at.push(p[k], p[k + 2], -p[k + 1]);
+    for (let u = 0; u < nu; u++) for (let v = 0; v < nv; v++) { const w = (a, b) => (a % nu) * nv + b % nv; idx.push(w(u, v), w(u + 1, v), w(u, v + 1), w(u + 1, v), w(u + 1, v + 1), w(u, v + 1)); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(idx); g.computeVertexNormals(); all.add(new THREE.Mesh(g, M.plasma));
+    for (const c of shapes.coils[name]) { const pts = []; for (let k = 0; k < c.length; k += 3) pts.push(new THREE.Vector3(c[k], c[k + 2], -c[k + 1])); all.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 90, 0.018, 8, true), steel)); }
+    $('tw').innerHTML = [['hot', m ? `${f(m.lost * 100)}%` : '100%', 'of fast particles escaped'], ['', m ? `${f(m.error * 100, 2)}%` : '22%', 'average error in the field'], ['', String(shapes.coils[name].length), 'magnets in the ring']].map(([c, v, t]) => `<div class="${c}"><b class="num">${v}</b><span>${t}</span></div>`).join(''); $('tws').textContent = words;
+    $('shapes').querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', k === i)); paint2();
+  };
+  $('shapes').innerHTML = PICK.map(x => `<button>${x[1]}</button>`).join(''); [...$('shapes').children].forEach((b, i) => b.onclick = () => show(i));
+  new ResizeObserver(() => { const w = box.clientWidth, h = box.clientHeight; gl2.setSize(w, h); c2.aspect = w / h; c2.fov = w < h * 1.25 ? 48 : 35; c2.updateProjectionMatrix(); paint2(); }).observe(box); show(2);
+} catch (e) { $('twist').hidden = true; console.error(e); }
 
 const sample = await window.claude?.use?.('sample').catch(() => null);
 if (sample) { $('idea').hidden = false; $('idea').onclick = async () => {

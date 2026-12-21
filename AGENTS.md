@@ -28,3 +28,5 @@ npm run fusion
 npm run fusion:check
 node fusion/cli.js judge fusion/champion.json my-design.json
 ```
+
+Before claiming a fusion design works, check it with a second, independent code such as PROCESS or SIMSOPT. See "Check everything with a second code" in `fusion/RESEARCH.md`.

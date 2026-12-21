@@ -31,7 +31,9 @@ export const ASSUME = {
   sigma: 660e6,       // Pa of stress the magnet structure may carry (ARC study)
   Jcoil: 100e6,       // A/m^2 averaged over the conductor area, assumed
   heatToElectric: 0.4, blanketGain: 1.2, // blanket reactions add heat
-  heaterEfficiency: 0.5, plantLoad: 0.07, // share of gross output used for pumps and cooling, assumed
+  heaterEfficiency: 0.5,
+  pumps: 0.085, fixedLoad: 60, pulsedCoils: 34, // plant electricity use, see plantUse()
+  coilMargin: 1.4,    // PROCESS found 1.37 times our allowed stress in a coil sized by the simple formula
   solenoid: 0.3,      // m of radius left in the middle for the coil that starts the current, assumed
 };
 export const LIMITS = { Bcoil: 23, q95: 3, betaN: 2.8, fG: 0.9, wall: 4, exhaust: 200, Qmax: 40, tritium: 1.05, magnetYears: 10 };
@@ -61,7 +63,7 @@ export const breeding = (breed, be = 0.01) => 1.14 - 0.28 * Math.exp(-breed / 0.
 // Fast neutrons (above 0.1 MeV) per cm^2 at the hottest spot of the inner magnet, per fusion neutron
 export const magnetFlux = (R, a, breed, shield) => Math.exp(-11.851 - 8.291 * breed - 15.077 * shield - 9.780 * shield * shield) / (R * a);
 // Averages over the plasma, with peaked profiles, of everything that depends on n and T
-function overPlasma(n, T, c, { a, R, B, kappa }) {
+export function overPlasma(n, T, c, { a, R, B, kappa }) {
   const N = 30, o = { fusion: 0, brems: 0, tungsten: 0, sync: 0, nT: 0 };
   // Electrons circling the field also radiate: Stott (2005), 80% reflected by the wall
   const Ks = (0.5 + 3.87 + 1.46) ** -0.79 * 2.48 ** 1.36 * 2 ** 2.14 * (2 ** 1.53 + 1.87 - 0.16) ** -1.33, Gs = 0.93 * (1 + 0.85 * Math.exp(-0.82 * R / a));
@@ -74,6 +76,13 @@ function overPlasma(n, T, c, { a, R, B, kappa }) {
   for (const k in o) o[k] /= N;
   return o;
 }
+
+// Electricity the plant itself uses, MW. Taken from running our best tokamak through
+// PROCESS, the UK Atomic Energy Authority's code: cooling pumps 36 MW for 418 MW of
+// heat; tritium plant 15, buildings and services 30, toroidal magnet supplies 5; and
+// 34 for the pulsed coils only a tokamak needs. Cryogenics is our guess of 10 MW at
+// 20 K; PROCESS gave 38 MW for colder 4.5 K magnets.
+export const plantUse = (c, heat, heating) => Math.max(0, heating) / c.heaterEfficiency + c.pumps * heat + c.fixedLoad + c.pulsedCoils;
 
 export function analyse(d, assume = {}, limits = {}) {
   const c = { ...ASSUME, ...assume }, lim = { ...LIMITS, ...limits }, { R, a, kappa: k, B, I, fG, T } = d, eps = a / R;
@@ -105,12 +114,12 @@ export function analyse(d, assume = {}, limits = {}) {
   // follows Freidberg, Mangiarotti and Minervini (2015).
   const own = c.blanket === null, blanket = own ? c.vessel + (d.be - 0.01) + d.breed + d.shield : c.blanket, outside = own ? c.outer + (d.be - 0.01) : 1.2 * blanket;
   const face = R - a - blanket, eB = Math.min(0.999, (a + blanket) / R), Bcoil = face > 0 ? B * R / face : Infinity;
-  const am = B * B / (MU0 * c.sigma) * (2 * eB / (1 + eB) + 0.5 * Math.log((1 + eB) / (1 - eB))), aj = 2 * B / (MU0 * R * c.Jcoil);
+  const am = B * B / (MU0 * c.sigma / c.coilMargin) * (2 * eB / (1 + eB) + 0.5 * Math.log((1 + eB) / (1 - eB))), aj = 2 * B / (MU0 * R * c.Jcoil);
   const thick = x => (1 - eB) ** 2 > x ? R * (1 - eB - Math.sqrt((1 - eB) ** 2 - x)) : Infinity;
   const coil = thick(am) + thick(aj), hole = face - coil;
 
   const heat = neutron * c.blanketGain + alpha + Math.max(0, heating), gross = heat * c.heatToElectric;
-  const used = Math.max(0, heating) / c.heaterEfficiency + gross * c.plantLoad, net = gross - used, wall = neutron / surface;
+  const net = gross - plantUse(c, heat, heating), wall = neutron / surface;
 
   // Fuel and magnet life, only where the design has its own breeding layers
   const tbr = own ? breeding(d.breed, d.be) * c.tritiumLosses : null;
