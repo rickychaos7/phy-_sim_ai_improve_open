@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Reality engine</title>
+<meta name="claude:search" content="A 3D physics sandbox that improves its own physics. Load a wrecking ball, dominoes, a catapult, curveballs or steel balls, throw balls, change gravity, wind and air, or type a scene for Claude to build. Below it, a live scoreboard tests the engine against 15 physics situations while a search tries to raise the score. Cobalt blue stage with coral and yellow blocks. Also called a physics simulator, contraption playground or self-improving engine.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Figtree:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--stage:light-dark(#2456d6,#143a9c);--bg:light-dark(#fff,#0d1f52);--ink:light-dark(#0c1b45,#f1f4ff);--soft:light-dark(#4a5680,#b9c5ee);--line:light-dark(#d3daf0,#33498f);--coral:light-dark(#e8432a,#ff7a62);--sun:#ffd23e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,b.num{font-family:"Familjen Grotesk",system-ui,sans-serif;line-height:1.05;margin:0;font-weight:700}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:0;border-radius:8px;background:light-dark(#e8edfb,#24408f);font-weight:600;cursor:pointer}
+button[aria-pressed=true],button.go{background:var(--sun);color:#0c1b45}
+button:disabled{opacity:.55;cursor:default}:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script>
+</head><body>
+<style>
+#stage{position:relative;background:var(--stage);color:#fff;height:min(66vh,640px);min-height:400px;overflow:hidden}
+#view{position:absolute;inset:0;touch-action:none;outline-offset:-4px}
+#stage header{position:absolute;left:max(16px,3vw);top:18px;right:16px;pointer-events:none}
+h1{font-size:clamp(28px,4vw,42px)}#msg{margin:6px 0 0;max-width:46ch}
+#tools{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:14px max(16px,3vw);border-bottom:1px solid var(--line)}
+#tools label{display:flex;align-items:center;gap:8px;min-height:44px}#tools input{accent-color:var(--coral);width:120px}
+output{min-width:4.5em;font-variant-numeric:tabular-nums}
+#make{display:flex;flex-wrap:wrap;gap:8px;padding:14px max(16px,3vw);border-bottom:1px solid var(--line)}
+#make input{flex:1 1 260px;min-height:44px;padding:0 14px;border:2px solid var(--line);border-radius:8px;background:transparent;font-size:16px}
+</style>
+<section id="stage"><div id="view" tabindex="0" role="application" aria-label="3D physics view. Click to throw a ball, drag to look around, Space to throw from the keyboard."></div>
+<header><h1>Reality engine</h1><p id="msg" role="status">Loading the physics library (about 4 MB)…</p></header></section>
+<div id="tools"><span id="presets" style="display:contents"></span>
+<button id="again">Start over</button><button id="pause" aria-pressed="false">Pause</button><button id="slow" aria-pressed="false">Slow motion</button><button id="air" aria-pressed="true">Air</button>
+<label for="grav">Gravity <input id="grav" type="range" min="0" max="25" step="0.1" value="9.8"><output id="gravout">9.8 m/s²</output></label>
+<label for="wind">Wind <input id="wind" type="range" min="-20" max="20" step="0.5" value="0"><output id="windout">0 m/s</output></label></div>
+<form id="make" hidden><input id="ask" maxlength="400" aria-label="Describe a scene for Claude to build" placeholder="A marble run that knocks over a tower"><button class="go" id="build">Build it with Claude</button></form>
+<style>
+#lab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:28px clamp(24px,5vw,72px);padding:clamp(28px,4vw,56px) max(16px,3vw);max-width:1320px}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:10px}b.num{font-size:clamp(64px,10vw,120px);display:block;font-variant-numeric:tabular-nums}
+#lab p{margin:8px 0 16px;max-width:52ch}.soft{color:var(--soft)}#acts{display:flex;flex-wrap:wrap;gap:8px}
+code{display:block;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;padding:12px 14px;border:2px solid var(--line);border-radius:8px;margin:6px 0 16px}
+#bars{display:grid;gap:12px;align-content:start}.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}.row small{font-size:14px;color:var(--soft)}
+.row span:nth-child(2){font-variant-numeric:tabular-nums;font-weight:600}.bar{grid-column:1/-1;height:12px;background:var(--line);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--coral);transition:width .4s}
+@media(max-width:640px){#lab{grid-template-columns:minmax(0,1fr)}#stage{height:58vh}}
+</style>
+<section id="lab"><div><h2>How close to reality?</h2><b class="num" id="score">–</b>
+<p>out of 100. The engine is tested on 15 situations where physics has a known answer. Improving grows four separate families of ideas and keeps only those that also pass on new situations.</p>
+<div id="acts"><button class="go" id="run" disabled>Start improving</button><button id="idea" hidden disabled>Ask Claude for an idea</button><button id="trained" disabled>Use trained settings</button><button id="reset" disabled>Forget everything</button></div>
+<p class="soft" id="tries" role="status">Getting ready…</p>
+<div id="laws"></div>
+<button id="copy" disabled>Copy these settings</button></div>
+<div id="bars"></div></section>
+<script type="module" onerror="document.getElementById('msg').textContent='The graphics or physics library could not load. Check your connection and reload.'">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import R from 'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs';
+import { PRESETS, cleanScene, build, addThing, scenePrompt } from './engine/scene.js';
+import { validate, LAWS } from './engine/model.js';
+import { prompt, readModel } from './improve/ai.js';
+import { TESTS } from './reality/tests.js';
+import { FRAME } from './engine/world.js';
+const $ = i => document.getElementById(i), msg = t => { $('msg').textContent = t; };
+try {
+const get = async p => validate(await (await fetch(p)).json());
+const [START, TRAINED] = await Promise.all([get('./model/start.json'), get('./model/champion.json')]);
+let model = START; try { model = validate(JSON.parse(localStorage.getItem('re-model-2'))); } catch {}
+const keep = () => { try { localStorage.setItem('re-model-2', JSON.stringify(model)); } catch {} };
+
+// ---- drawing
+const view = $('view'), gl = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+gl.setPixelRatio(Math.min(devicePixelRatio, 2)); gl.shadowMap.enabled = true; view.append(gl.domElement);
+const stage = new THREE.Scene(), cam = new THREE.PerspectiveCamera(42, 1, 0.1, 300); cam.position.set(3, 6.5, 17);
+const orbit = new OrbitControls(cam, gl.domElement); orbit.target.set(0, 3.6, 0); orbit.maxPolarAngle = 1.53; orbit.minDistance = 4; orbit.maxDistance = 60; orbit.update();
+stage.add(new THREE.HemisphereLight(0xffffff, 0x5f86f0, 2));
+const sun = new THREE.DirectionalLight(0xffffff, 2.6); sun.position.set(-9, 18, 10); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, far: 60 }); sun.shadow.normalBias = 0.03; stage.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.32, color: 0x04103a })); ground.receiveShadow = true; stage.add(ground);
+const grid = new THREE.GridHelper(60, 60, 0xffffff, 0xffffff); grid.material.transparent = true; grid.material.opacity = 0.13; grid.position.y = 0.004; stage.add(grid);
+const paint = Object.fromEntries(Object.entries({ coral: 0xff5638, white: 0xf5f7ff, ink: 0x0f1f55, sun: 0xffd23e, sky: 0x8fb4ff }).map(([k, c]) => [k, new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 })]));
+const cube = new THREE.BoxGeometry(1, 1, 1), orb = new THREE.SphereGeometry(1, 32, 20), show = new THREE.Group(); stage.add(show);
+const mesh = t => { const m = new THREE.Mesh(t.shape === 'ball' ? orb : cube, paint[t.color]); t.shape === 'ball' ? m.scale.setScalar(t.size) : m.scale.set(...t.size); m.castShadow = m.receiveShadow = true; show.add(m); return m; };
+const fit = () => { const w = view.clientWidth, h = view.clientHeight; gl.setSize(w, h); cam.aspect = w / h; cam.fov = w < h ? 60 : 42; cam.updateProjectionMatrix(); };
+const seen = new ResizeObserver(fit); seen.observe(view); fit();
+
+// ---- simulation
+await R.init();
+let scene, live, name = 'Wrecking ball', paused = false, slow = false, debt = 0, thrown = [];
+// a dotted path behind things that ask for one
+const dot = new THREE.SphereGeometry(0.05, 8, 6);
+const trail = p => { p.dots = new THREE.InstancedMesh(dot, paint[p.thing.color], 400); p.dots.count = 0; p.dots.frustumCulled = false; show.add(p.dots); };
+const at = new THREE.Matrix4(); let beat = 0;
+const mark = () => { if (beat++ % 3) return; for (const p of live.placed) if (p.dots && p.dots.count < 400) { p.dots.setMatrixAt(p.dots.count++, at.makeTranslation(p.mesh.position)); p.dots.instanceMatrix.needsUpdate = true; } };
+const pose = p => { const t = p.body.translation(), r = p.body.rotation(); p.mesh.position.set(t.x, t.y, t.z); p.mesh.quaternion.set(r.x, r.y, r.z, r.w); };
+function load(s) {
+  const next = build(R, model, s); live?.sim.free(); live = next; scene = s; show.clear(); thrown = []; debt = 0;
+  live.placed.forEach(p => { p.mesh = mesh(p.thing); pose(p); if (p.thing.trail) trail(p); });
+  $('grav').value = s.gravity; $('gravout').textContent = `${s.gravity.toFixed(1)} m/s²`; $('air').setAttribute('aria-pressed', s.air); $('wind').value = s.wind[0]; $('windout').textContent = `${s.wind[0].toFixed(1)} m/s`;
+}
+const HINT = { 'Drop race': 'Same size, different weights. They only separate once the engine has learned about air.',
+  Curveballs: 'Same throw, different spin. They only curve apart once the engine has learned about lift.', 'Steel balls': 'Harder hits should keep less of their speed, once the engine has learned how steel behaves.' };
+const press = () => document.querySelectorAll('#presets button').forEach(b => b.setAttribute('aria-pressed', b.textContent === name));
+const preset = n => { name = n; load(cleanScene({ gravity: +$('grav').value, air: $('air').getAttribute('aria-pressed') === 'true', wind: [+$('wind').value, 0, 0], ...PRESETS[n] })); press(); msg(HINT[n] ?? 'Click to throw a ball. Drag to look around.'); };
+Object.keys(PRESETS).forEach(n => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => preset(n); $('presets').append(b); });
+preset(name);
+const toggle = (id, f) => { $(id).onclick = () => { const on = $(id).getAttribute('aria-pressed') !== 'true'; $(id).setAttribute('aria-pressed', on); f(on); }; };
+toggle('pause', v => { paused = v; }); toggle('slow', v => { slow = v; }); toggle('air', v => { scene.air = v; live.sim.air = v; });
+$('again').onclick = () => load(scene);
+$('grav').oninput = e => { const g = +e.target.value; scene.gravity = g; live.sim.world.gravity = { x: 0, y: -g, z: 0 }; $('gravout').textContent = `${g.toFixed(1)} m/s²`; };
+$('wind').oninput = e => { const v = +e.target.value; scene.wind = [v, 0, 0]; live.sim.wind = { x: v, y: 0, z: 0 }; $('windout').textContent = `${v.toFixed(1)} m/s`; };
+function throwBall(x, y) {
+  const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(x, y), cam); const d = ray.ray.direction, o = ray.ray.origin.clone().addScaledVector(d, 2);
+  const thing = { shape: 'ball', size: 0.35, pos: o.toArray(), rot: [0, 0, 0], vel: d.clone().multiplyScalar(26).toArray(), mass: 6, fixed: false, friction: 0.5, bounce: 0.3, color: 'coral' };
+  const p = { thing, body: addThing(live.sim, thing), mesh: mesh(thing) }; live.placed.push(p); thrown.push(p);
+  if (thrown.length > 40) { const old = thrown.shift(); live.sim.remove(old.body); show.remove(old.mesh); live.placed.splice(live.placed.indexOf(old), 1); }
+}
+let down; gl.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+gl.domElement.addEventListener('pointerup', e => { if (!down || e.button || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; const b = view.getBoundingClientRect(); throwBall((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2); });
+view.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); throwBall(0, 0); } });
+let last = performance.now();
+function draw(now) {
+  if (!paused) { debt += Math.min(0.05, (now - last) / 1000) * (slow ? 0.2 : 1); while (debt >= FRAME) { live.sim.frame(); live.placed.forEach(pose); mark(); debt -= FRAME; } }
+  last = now; gl.render(stage, cam); if (!window.HOLD) requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+// ---- improving
+$('bars').innerHTML = TESTS.map(t => `<div class="row"><span>${t.name} <small>${t.rule}</small></span><span></span><div class="bar"><i style="width:0"></i></div></div>`).join('');
+const lab = new Worker(new URL('./web/worker.js', import.meta.url), { type: 'module' }); let on = false, last3, rejected = [];
+const count = d => { $('tries').textContent = d.tries ? `${d.tries} changes tried, ${d.kept} kept` : 'No changes tried yet'; };
+const setOn = v => { on = v; lab.postMessage({ on }); $('run').textContent = on ? 'Stop improving' : 'Start improving'; };
+const swap = m => { model = m; keep(); setOn(false); lab.postMessage({ model }); load(scene); };
+lab.onmessage = ({ data: d }) => {
+  if (d.type === 'report') {
+    model = d.model; keep(); last3 = d.report; $('score').textContent = d.report.score.toFixed(1); $('laws').innerHTML = ''; for (const [k, title] of [['drag', 'Air drag law it has found'], ['lift', 'Curveball law'], ['steel', 'Steel bounce law']]) { const b = document.createElement('b'), c = document.createElement('code'); b.textContent = title; c.textContent = model[k] === LAWS[k].start ? `${model[k]} (nothing learned yet)` : model[k]; $('laws').append(b, c); }
+    [...$('bars').children].forEach((el, i) => { const r = d.report.results[i]; el.children[1].textContent = `${(r.error * 100).toFixed(r.error < 0.1 ? 2 : 0)}% off`; el.querySelector('i').style.width = r.points + '%'; });
+    ['run', 'idea', 'trained', 'reset', 'copy'].forEach(i => { $(i).disabled = false; }); count(d);
+  } else if (d.type === 'tries') count(d);
+  else if (d.type === 'idea') { $('tries').textContent = d.ok ? "Claude's idea passed and was kept. Press Start over to use it in the scene." : `Claude's idea was tested and rejected: ${d.reason}.`; }
+  else if (d.type === 'error') $('tries').textContent = 'The test lab could not start in this browser.';
+};
+lab.onerror = () => { $('tries').textContent = 'The test lab could not start in this browser. The sandbox above still works.'; };
+lab.postMessage({ model });
+$('run').onclick = () => setOn(!on); $('trained').onclick = () => swap(TRAINED); $('reset').onclick = () => { rejected = []; swap(START); };
+$('copy').onclick = async () => { const t = JSON.stringify(model, null, 2); try { await navigator.clipboard.writeText(t); $('copy').textContent = 'Copied'; } catch { $('tries').textContent = t; } setTimeout(() => { $('copy').textContent = 'Copy these settings'; }, 1500); };
+
+// ---- Claude, only where the page can reach it
+const sample = await window.claude?.use?.('sample').catch(() => null);
+if (sample) {
+  $('make').hidden = $('idea').hidden = false;
+  const why = e => e?.code === 'rate_limited' ? 'Claude is busy. Try again in a minute.' : e?.code === 'not_granted' ? 'Claude was not allowed for this page.' : `That did not work: ${e?.message ?? e}`;
+  $('make').onsubmit = async e => {
+    e.preventDefault(); const text = $('ask').value.trim(); if (!text) return $('ask').focus();
+    $('build').disabled = true; msg('Claude is building your scene…');
+    try { load(cleanScene(readModel((await sample(scenePrompt(text, scene), { cache: false })).text))); name = ''; press(); msg('Built by Claude. Press Start over to watch it again.'); } catch (x) { msg(why(x)); }
+    $('build').disabled = false;
+  };
+  $('idea').onclick = async () => {
+    $('idea').disabled = true; setOn(false); $('tries').textContent = 'Claude is studying the results…';
+    try { const m = readModel((await sample(prompt(model, last3, rejected), { cache: false })).text); rejected.push({ model: m, reason: 'already suggested' }); lab.postMessage({ idea: m }); } catch (x) { $('tries').textContent = why(x); }
+    $('idea').disabled = false;
+  };
+}
+window.lab = { step: n => { for (let i = 0; i < n; i++) { live.sim.frame(); live.placed.forEach(pose); mark(); } gl.render(stage, cam); }, preset, load, cleanScene };
+} catch (e) { msg(`The sandbox could not start: ${e.message}`); }
+</script></body></html>

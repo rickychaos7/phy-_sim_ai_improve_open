@@ -1,0 +1,96 @@
+# Reality engine
+
+A 3D physics sandbox that improves itself. It is tested against situations where physics has a known answer. A search, or your own AI, proposes changes, and only the ones that bring it closer to reality are kept.
+
+Once a day, GitHub runs the search for this project and saves anything that passes, so it keeps improving on its own.
+
+It builds on [Rapier](https://rapier.rs) for collisions and joints, and [Three.js](https://threejs.org) for graphics.
+
+## Start
+
+You need [Node.js](https://nodejs.org) 22 or newer. In this folder:
+
+```
+npm install
+npm run play
+```
+
+Then open http://localhost:8080.
+
+| Command | What it does |
+|---|---|
+| `npm run score` | Tests the current best model on fresh situations |
+| `npm run improve -- --minutes 60` | Improves it for an hour, saving as it goes |
+| `npm run improve -- --minutes 60 --ai` | The same, with an AI suggesting the changes |
+| `npm test` | Checks the code itself |
+
+## Use your own AI
+
+Any server with an OpenAI-style chat API works. The default is LM Studio on your own computer: load a model, start its server, then run the `--ai` command. For anything else, set these first:
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `AI_URL` | Server address | `http://localhost:1234/v1` |
+| `AI_MODEL` | Model name | `local-model` |
+| `AI_KEY` | API key, if it needs one | none |
+
+Never put a key in a file in this project. A paid API charges for every suggestion.
+
+## What can change
+
+The model is one file, `model/champion.json`: four solver settings and three laws the engine has to work out for itself.
+
+| Law | What it describes |
+|---|---|
+| `drag` | How hard air pushes back on a ball, from a slow bead to a fast throw |
+| `lift` | How much spin makes a ball curve |
+| `steel` | How much speed a steel ball keeps after hitting steel |
+
+`model/start.json` is the untrained version, and `model/history.jsonl` logs every accepted change. `model/history-v1.jsonl` is from version 0.1, which had an easier exam, so its scores do not compare.
+
+The model is data, not code. Formulas are read by a small parser that only knows numbers, a few named inputs, basic maths and five functions, so a stranger's submission cannot run anything on your computer.
+
+## How the search works
+
+- Four separate "islands" of ideas evolve apart, so one early idea does not crowd out the rest.
+- A new formula shape gets its numbers tuned before it is judged.
+- It scans for places where a law suddenly changes, such as the drop in drag at high speed.
+- Only the tests that a change can affect are rerun, which makes the search much faster.
+- Every so often each island's best idea sits the exam below.
+
+## How a change is judged
+
+1. The old and new models face the same newly generated situations.
+2. A change that passes two rounds faces eight more it has not seen.
+3. It must score higher overall, and no test may drop by more than 6 points.
+4. A small penalty favours faster models and simpler formulas.
+
+The tests are public, but their numbers are random every time, so memorising answers does not help.
+
+## Contribute
+
+**A better model:** run the improver, then open a pull request with your `model/champion.json`. GitHub judges it automatically on 24 fresh rounds.
+
+**A new test:** this is the most valuable contribution, because the engine can only improve at what is measured. Add it to `reality/tests.js` and cite where the right answer comes from. Data measured from real objects is especially welcome.
+
+**A new kind of physics:** changes to the code need a person to review them before merging.
+
+## Where the right answers come from
+
+| Test | Source |
+|---|---|
+| Falling, ramps, skidding, bouncing, pendulum, collisions, tumbling | Textbook mechanics |
+| Sphere drag, up to Reynolds number 1,000,000 | [Morrison (2013)](https://galileoandeinstein.phys.virginia.edu/more_stuff/Applets/Projectile/DataCorrelationForSphereDrag2013.pdf), a fit to published measurements |
+| Curveball lift | Sawicki, Hubbard and Stronge's fit, checked against new measurements by [Nathan et al. (2006)](https://arxiv.org/abs/physics/0605041) |
+| Steel on steel | [arXiv cond-mat/0502172](https://arxiv.org/pdf/cond-mat/0502172), equation 1 |
+
+The search borrows ideas from [LLM-SR](https://arxiv.org/abs/2404.18400) and related work on discovering equations automatically.
+
+## Honest limits
+
+- "Reality" here means textbook laws and published fits, not our own measurements. The engine rediscovers known physics; it does not find new physics.
+- Curveball lift was measured on baseballs with seams, but is applied to every ball, with smooth-ball drag. It is tested for spin ratios of 0.12 to 0.3 only.
+- Boxes feel drag as if they were balls of equal volume, and get no lift.
+- Steel bounce uses a ball's whole speed, so glancing hits are approximate.
+- Nothing bends, breaks, flows or burns yet.
+- The score levels off once the tests are nearly solved. Harder tests are what move it forward.

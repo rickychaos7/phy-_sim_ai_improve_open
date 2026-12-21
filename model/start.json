@@ -1,0 +1,9 @@
+{
+  "substeps": 1,
+  "solverIterations": 4,
+  "innerIterations": 1,
+  "contactFrequency": 30,
+  "drag": "0",
+  "lift": "0",
+  "steel": "0.8"
+}

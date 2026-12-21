@@ -1,0 +1,29 @@
+name: Judge
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --omit=dev --ignore-scripts
+      - run: npm test
+  model:
+    # Scores a proposed model with the judge from the main project, never with
+    # code from the pull request. Only the JSON file is taken from it.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.pull_request.base.sha }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --omit=dev --ignore-scripts
+      - env: { PR: "${{ github.event.pull_request.number }}" }
+        run: |
+          git fetch --depth=1 origin "pull/$PR/head"
+          git show FETCH_HEAD:model/champion.json > /tmp/proposed.json
+          if cmp -s model/champion.json /tmp/proposed.json; then echo "Model unchanged"; exit 0; fi
+          node cli.js judge model/champion.json /tmp/proposed.json

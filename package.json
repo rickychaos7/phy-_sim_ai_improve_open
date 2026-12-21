@@ -1,0 +1,23 @@
+{
+  "name": "reality-engine",
+  "version": "0.2.0",
+  "description": "A physics simulator that improves itself by testing against reality",
+  "scripts": {
+    "score": "node cli.js score",
+    "improve": "node cli.js improve",
+    "test": "node --test",
+    "play": "node web/serve.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1"
+  },
+  "type": "module",
+  "private": true
+}

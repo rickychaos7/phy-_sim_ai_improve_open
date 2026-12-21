@@ -1,0 +1,29 @@
+name: Daily improvement
+on:
+  schedule:
+    - cron: "17 11 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: improve
+jobs:
+  improve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --omit=dev --ignore-scripts
+      - run: cp model/champion.json /tmp/before.json
+      - run: node cli.js improve --minutes 40
+      - name: Save it only if it passes one more exam
+        run: |
+          if cmp -s /tmp/before.json model/champion.json; then echo "Nothing better found today"; exit 0; fi
+          if ! node cli.js judge /tmp/before.json model/champion.json; then echo "Did not pass the final exam"; exit 0; fi
+          npm test
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add model/champion.json model/history.jsonl
+          git commit -m "Daily improvement"
+          git push
