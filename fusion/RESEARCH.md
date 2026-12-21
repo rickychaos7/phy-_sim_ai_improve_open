@@ -12,9 +12,15 @@ We chose the tokamak because it has the most published data to check against. No
 2. **Confinement may be worse than assumed.** A 2026 study, [arXiv 2604.22728](https://arxiv.org/abs/2604.22728), says a newer fit for metal-walled machines gives SPARC about 0.52 s instead of 0.77 s. We should add this as a second opinion.
 3. **Impurity radiation is too simple.** Only bremsstrahlung is counted, not tungsten or line radiation.
 4. **Pulses are ignored.** The model does not check how long the central coil can drive the current, or the cost of driving it another way.
-5. **Tritium is assumed.** An 0.85 m blanket is taken as enough to breed fuel. That needs a neutron calculation.
+5. **The blanket is idealised.** Breeding and magnet life now come from our own 3-D neutron runs ([neutronics/](neutronics/README.md)), but without ports, pipes, gamma heating or material damage. Our estimate of ARC's own magnet life disagrees with the published one.
 6. **Disruptions, wall lifetime and cost** are missing.
 7. **The guesses** marked "assumed" in `tokamak.js` need sources.
+
+## Promising solutions
+
+- **Tungsten boride shield (magnet damage, size).** In the same space as titanium hydride it cut magnet dose by roughly 30 times in our runs. Still to answer: how to cool it, make it in large pieces, and how radioactive it becomes.
+- **Thicker beryllium (fuel).** Going from 1 cm to 3 cm raised breeding from 1.10 to 1.19. Beryllium is toxic, costly and damaged by neutrons, so the amount needed should be tracked.
+- **Thinner outer blanket (size).** Breeding hardly changed between 1.0 m and 0.6 m of salt on the outer side.
 
 ## Other concepts to add
 
@@ -24,3 +30,4 @@ We chose the tokamak because it has the most published data to check against. No
 ## Log
 
 - 2026-12-20: First version. Fusion power within about 10% of published values for SPARC, ITER and ARC.
+- 2026-12-21: Replaced the assumed blanket with 3-D neutron calculations. Best plant went from 10.84 m to 10.30 m wide. The search now tests reliability directly.

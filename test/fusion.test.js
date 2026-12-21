@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyse, reactivity, MACHINES } from '../fusion/tokamak.js';
+import { analyse, reactivity, MACHINES, breeding, magnetFlux, DESIGN } from '../fusion/tokamak.js';
 import { Shrink, grade, chance, judge, operate, validate } from '../fusion/design.js';
+import { readFileSync } from 'node:fs';
 import { rng } from '../reality/tests.js';
 const near = (a, b, tol, what) => assert.ok(Math.abs(a / b - 1) <= tol, `${what}: ${a} vs ${b}`);
 
@@ -18,10 +19,19 @@ test('published machines come out close', () => {
 test('energy is conserved', () => { const r = analyse(MACHINES.ARC.design, MACHINES.ARC.assume); near(r.alpha + r.neutron, r.fusion, 1e-9, 'split'); near(r.alpha + r.heating, r.loss, 1e-9, 'balance'); assert.ok(r.net < r.gross && r.gross < r.heat); });
 test('impossible machines are refused', () => {
   assert.throws(() => validate({ R: 1 })); assert.throws(() => validate({ ...MACHINES.ITER.design, magic: 1 }));
-  for (const d of [{ R: 0.5, a: 0.2, kappa: 1.8, B: 12, I: 5, fG: 0.9, T: 10 }, { ...MACHINES.ARC.design, B: 16 }]) assert.equal(operate(d, 'plant'), null);
-  assert.ok(!judge(null, { R: 0.5, a: 0.2, kappa: 1.8, B: 12, I: 5, fG: 0.9, T: 10 }, 'plant', rng(1), 20).ok);
+  for (const d of [{ R: 0.8, a: 0.2, kappa: 1.8, B: 12, I: 5, fG: 0.9, T: 10, be: 0.01, breed: 0.2, shield: 0.4 }, { ...MACHINES.ARC.design, B: 16, be: 0.01, breed: 0.2, shield: 0.4 }]) assert.equal(operate(d, 'plant'), null);
+  assert.ok(!judge(null, { R: 0.8, a: 0.2, kappa: 1.8, B: 12, I: 5, fG: 0.9, T: 10, be: 0.01, breed: 0.2, shield: 0.4 }, 'plant', rng(1), 20).ok);
 });
 test('the search finds a design that works, and reliability is repeatable', () => {
   const s = new Shrink('plant', rng(4)); for (let i = 0; i < 300; i++) s.step();
   assert.ok(grade(s.best, 'plant').works); assert.equal(chance(s.best, 'plant', rng(2), 40), chance(s.best, 'plant', rng(2), 40));
+});
+test('breeding and magnet-dose formulas match the 3-D neutron runs', () => {
+  const runs = readFileSync(new URL('../fusion/neutronics/results.jsonl', import.meta.url), 'utf8').trim().split('\n').map(JSON.parse).filter(r => r.material === 'w2b5');
+  assert.ok(runs.length >= 17);
+  for (const r of runs) { near(breeding(r.breeder, r.beryllium), r.tbr, 0.02, 'breeding'); const m = magnetFlux(r.R, r.a, r.breeder, r.shield) / r.flux; assert.ok(m > 0.75 && m < ((r.beryllium ?? 0.01) > 0.01 ? 2.2 : 1.25), `dose ${m}`); }
+});
+test('thin blankets are caught: too little fuel, or magnets that die early', () => {
+  const d = { ...MACHINES.ARC.design, be: 0.01, breed: 0.25, shield: 0.45 }, bad = x => analyse({ ...d, ...x }).checks.filter(c => !c.ok).map(c => c.id);
+  assert.ok(!bad({}).includes('tritium') && !bad({}).includes('magnetlife')); assert.ok(bad({ breed: 0.05 }).includes('tritium')); assert.ok(bad({ shield: 0.2 }).includes('magnetlife'));
 });

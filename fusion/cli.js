@@ -2,11 +2,11 @@
 import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import { randomInt } from 'node:crypto';
 import { analyse, MACHINES } from './tokamak.js';
-import { GOALS, operate, invent, judge, validate, chance } from './design.js';
+import { GOALS, operate, invent, polish, judge, validate, chance } from './design.js';
 import { rng } from '../reality/tests.js';
 
 const [cmd, ...args] = process.argv.slice(2), here = f => new URL(f, import.meta.url), q = rng(randomInt(2 ** 31));
-const load = p => { const j = JSON.parse(readFileSync(p, 'utf8')), extra = Object.keys(j).filter(k => !(k in GOALS)); if (extra.length) throw new Error(`unknown goal: ${extra.join(', ')}`); return Object.fromEntries(Object.entries(j).map(([g, d]) => [g, validate(d)])); };
+const load = p => { const j = JSON.parse(readFileSync(p, 'utf8')), extra = Object.keys(j).filter(k => !(k in GOALS)); if (extra.length) throw new Error(`unknown goal: ${extra.join(', ')}`); return Object.fromEntries(Object.entries(j).map(([g, d]) => [g, validate(d, g)])); };
 const describe = (d, g) => { const r = operate(d, g); if (!r) return `${GOALS[g].name}: does not work`; return `${GOALS[g].name}: ${r.width.toFixed(2)} m wide, ${r.fusion.toFixed(0)} MW fusion, Q ${r.Q.toFixed(1)}, ${r.net.toFixed(0)} MW net electricity, works in ${(chance(d, g, q, 600) * 100).toFixed(0)}% of cases\n  ${JSON.stringify(d)}`; };
 
 if (cmd === 'check') {
@@ -17,7 +17,7 @@ if (cmd === 'check') {
   const i = args.indexOf('--minutes'), end = Date.now() + (i < 0 ? 5 : Number(args[i + 1])) * 60000;
   let best = {}; try { best = load(here('champion.json')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
   for (let n = 0; Date.now() < end; n++) {
-    const g = Object.keys(GOALS)[n % 2], found = invent(g, q); if (!found) continue;
+    const g = Object.keys(GOALS)[n % 2], fresh = !best[g] || q() < 0.25, idea = fresh ? invent(g, q)?.design ?? null : best[g], found = idea && polish(idea, g, q); if (!found) continue;
     const r = judge(best[g], found.design, g, q); if (!r.ok) continue;
     best[g] = found.design; writeFileSync(here('champion.json'), JSON.stringify(best, null, 2) + '\n');
     appendFileSync(here('history.jsonl'), JSON.stringify({ time: new Date().toISOString(), goal: g, width: Number(r.width.toFixed(3)), chance: r.chance, design: found.design }) + '\n');
