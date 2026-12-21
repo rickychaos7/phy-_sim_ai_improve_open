@@ -4,9 +4,10 @@ import { DESIGN, analyse } from './tokamak.js';
 
 export const GOALS = {
   plant: { name: 'Power plant', about: 'at least 50 MW of electricity left over, making its own tritium fuel, with magnets that last 10 years at full power', want: r => [r.net / 50], assume: {} },
+  reliable: { name: 'Most likely to work', about: 'the same power plant goals, at any size up to 30 m wide, made as likely as possible to work', want: r => [r.net / 50, 30 / r.width], assume: {}, aim: 'chance' },
   science: { name: 'Net-energy experiment', about: 'fusion power at least 5 times the heating power, thin shield, no electricity', want: r => [r.Q / 5], assume: { blanket: 0.28 } },
 };
-export const keysFor = goal => Object.keys(DESIGN).filter(k => goal === 'plant' || !DESIGN[k].plantOnly);
+export const keysFor = goal => Object.keys(DESIGN).filter(k => goal !== 'science' || !DESIGN[k].plantOnly);
 export function validate(d, goal = 'plant') {
   const KEYS = keysFor(goal);
   if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('design must be a JSON object');
@@ -60,11 +61,14 @@ export function operate(d, goal, assume = {}, limits = {}, quick = false) {
   }
   return best;
 }
+// Physicists do not agree on which of these fits is right, so each world picks one.
+const FITS = ['IPB98', 'ITPA20', 'ITPA20-IL'];
 // The same machine in many possible worlds: how often can it be made to work?
 export function chance(d, goal, q, worlds = 200) {
   const bell = () => Math.sqrt(-2 * Math.log(1 - q())) * Math.cos(2 * Math.PI * q()); let good = 0;
   for (let i = 0; i < worlds; i++) {
-    const assume = { H: Math.exp(0.15 * bell()), peakT: 2.2 + 0.2 * bell(), dilution: Math.min(0.98, 0.85 + 0.05 * bell()), Zeff: 1.5 + 0.2 * Math.abs(bell()), fluence: 3e18 * Math.exp(0.5 * bell()), tritiumLosses: 0.95 + 0.02 * bell() };
+    const assume = { H: Math.exp(0.15 * bell()), peakT: 2.2 + 0.2 * bell(), dilution: Math.min(0.98, 0.85 + 0.05 * bell()), Zeff: 1.5 + 0.2 * Math.abs(bell()), fluence: 3e18 * Math.exp(0.5 * bell()), tritiumLosses: 0.95 + 0.02 * bell(),
+      scaling: FITS[Math.min(2, Math.floor(q() * 3))], radShare: Math.min(1, q(0, 1.25)), tungsten: 1.5e-5 * Math.exp(0.7 * bell()) };
     const limits = { betaN: 2.8 + 0.2 * bell(), exhaust: 200 * Math.exp(0.2 * bell()) };
     if (operate(d, goal, assume, limits, true)) good++;
   }
@@ -88,22 +92,30 @@ export function invent(goal, q, { steps = 350, rounds = 6 } = {}) {
 }
 // Polish a design: nudge it at random and keep a nudge if the design stays
 // reliable enough and gets narrower (or, while it is unreliable, more reliable).
-export function polish(design, goal, q, { tries = 250, worlds = 90 } = {}) {
+export function polish(design, goal, q, { tries = 250, worlds = 150 } = {}) {
   const seed = Math.floor(q() * 1e9), keys = keysFor(goal), dice = () => { let a = seed; return (lo = 0, hi = 1) => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return lo + (hi - lo) * (((t ^ t >>> 14) >>> 0) / 4294967296); }; };
-  const rate = d => { const width = grade(d, goal).width, p = Number.isFinite(width) ? chance(d, goal, dice(), worlds) : 0; return { d, width, p, score: p >= SURE + 0.03 ? width : 1000 * (2 - p) }; };
+  const rate = d => { const width = grade(d, goal).width, p = Number.isFinite(width) ? chance(d, goal, dice(), worlds) : 0; return { d, width, p, score: GOALS[goal].aim === 'chance' ? 1000 * (1 - p) + width * 0.01 : p >= SURE + 0.06 ? width : 1000 * (2 - p) }; };
   let best = rate(design), size = 0.06;
   for (let i = 0; i < tries; i++) {
     const d = { ...best.d }; for (const k of keys) if (q() < 0.45) d[k] = Number(Math.min(DESIGN[k].max, Math.max(DESIGN[k].min, d[k] * Math.exp(size * q(-1, 1)))).toPrecision(4));
-    if (d.a >= d.R || (best.score < 1000 && !(grade(d, goal).width < best.width))) continue;
+    if (d.a >= d.R || (GOALS[goal].aim !== 'chance' && best.score < 1000 && !(grade(d, goal).width < best.width))) continue;
     const r = rate(d); if (r.score < best.score) { best = r; size = Math.min(0.12, size * 1.15); } else size = Math.max(0.008, size * 0.98);
   }
-  return best.p >= SURE + 0.03 && operate(best.d, goal, {}, {}, true) ? { design: best.d, width: best.width, chance: best.p } : null;
+  const enough = GOALS[goal].aim === 'chance' ? best.p > 0 : best.p >= SURE + 0.06;
+  return enough && operate(best.d, goal, {}, {}, true) ? { design: best.d, width: best.width, chance: best.p } : null;
 }
 // The exam: many fresh possible worlds. Smaller wins, if it is reliable enough.
 export function judge(best, next, goal, q, worlds = 1200) {
   let d; try { d = validate(next, goal); } catch (e) { return { ok: false, reason: e.message }; }
   if (!operate(d, goal, {}, {}, true)) return { ok: false, reason: 'does not work even when everything goes as expected' };
-  const p = chance(d, goal, q, worlds), width = grade(d, goal).width, old = best ? grade(best, goal).width : Infinity;
+  // If the physics has changed so that the current best no longer passes, any reliable design may replace it.
+  if (GOALS[goal].aim === 'chance') { // here the most reliable design wins, whatever its size
+    if (!operate(d, goal, {}, {}, true)) return { ok: false, reason: 'does not work even when everything goes as expected' };
+    const p = chance(d, goal, q, worlds), old = best && operate(best, goal, {}, {}, true) ? chance(best, goal, q, worlds) : 0, width = grade(d, goal).width;
+    return { ok: p > old + 0.015, reason: p > old + 0.015 ? 'more likely to work' : 'not clearly more likely to work', chance: p, width, old };
+  }
+  const holds = best && operate(best, goal, {}, {}, true) && chance(best, goal, q, 400) >= SURE - 0.05;
+  const p = chance(d, goal, q, worlds), width = grade(d, goal).width, old = holds ? grade(best, goal).width : Infinity;
   const reason = p < SURE ? `works in only ${(p * 100).toFixed(0)}% of cases; ${SURE * 100}% is needed` : width > old * 0.998 ? 'reliable, but not smaller than the current best' : 'smaller and reliable enough';
   return { ok: p >= SURE && width <= old * 0.998, reason, chance: p, width, old };
 }

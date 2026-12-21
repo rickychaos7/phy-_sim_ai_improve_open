@@ -8,9 +8,9 @@ We chose the tokamak because it has the most published data to check against. No
 
 ## Known weak spots, biggest first
 
-1. **Q is unreliable.** ITER comes out near Q 27 instead of 10. Small errors in confinement or impurities change Q a lot.
-2. **Confinement may be worse than assumed.** A 2026 study, [arXiv 2604.22728](https://arxiv.org/abs/2604.22728), says a newer fit for metal-walled machines gives SPARC about 0.52 s instead of 0.77 s. We should add this as a second opinion.
-3. **Impurity radiation is too simple.** Only bremsstrahlung is counted, not tungsten or line radiation.
+1. **Confinement is the biggest unknown.** We now use the ITPA20 fit, and each possible world picks IPB98, ITPA20 or ITPA20-IL. The fit for metal-walled machines ("high-Z") is much more pessimistic and is only a stress test. Q depends strongly on which one is right.
+2. **How radiation counts as a loss is unsettled.** Each world picks a share between 0 and 1; 0.6 is the middle choice ([Lux et al.](https://pure.mpg.de/pubman/item/item_2306505_5/component/file_2316492/Lux_Radiation.pdf)). Tungsten content (1.5e-5) is a guess with a wide range.
+3. **Profiles are fixed shapes.** A real transport model would predict them.
 4. **Pulses are ignored.** The model does not check how long the central coil can drive the current, or the cost of driving it another way.
 5. **The blanket is idealised.** Breeding and magnet life now come from our own 3-D neutron runs ([neutronics/](neutronics/README.md)), but without ports, pipes, gamma heating or material damage. Our estimate of ARC's own magnet life disagrees with the published one.
 6. **Disruptions, wall lifetime and cost** are missing.
@@ -31,3 +31,4 @@ We chose the tokamak because it has the most published data to check against. No
 
 - 2026-12-20: First version. Fusion power within about 10% of published values for SPARC, ITER and ARC.
 - 2026-12-21: Replaced the assumed blanket with 3-D neutron calculations. Best plant went from 10.84 m to 10.30 m wide. The search now tests reliability directly.
+- 2026-12-21: Added radiation (bremsstrahlung, tungsten lines, synchrotron) and four confinement fits, all checked against published values: SPARC 0.76/0.77/0.53 s against 0.77/0.77/0.52 s, ITER 3.59/3.07 s against 3.62/3.07 s. ITER's Q went from 27 to 8 (planned 10). The plant grew from 10.3 m to 11.2 m, because the physics is now less forgiving. Added a third goal, "most likely to work", which ignores size up to 30 m: best so far is 13.5 m at about 91%.

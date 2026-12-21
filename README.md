@@ -16,7 +16,7 @@ There are two parts:
 | `npm run fusion:check` | Compares the model with published SPARC, ITER and ARC figures |
 | `npm run fusion:improve -- --minutes 30` | Searches for something smaller |
 
-A design counts only if it works in at least 80% of simulated "possible worlds", where confinement, purity and limits vary by about as much as physicists are unsure of them. The best designs are in `fusion/champion.json`, the neutron calculations are in [fusion/neutronics/](fusion/neutronics/), and open problems are in [fusion/RESEARCH.md](fusion/RESEARCH.md).
+There are three goals: the smallest power plant, the smallest net-energy experiment, and the power plant most likely to work at any size. A small design counts only if it works in at least 80% of simulated "possible worlds", where confinement, purity and limits vary by about as much as physicists are unsure of them. The best designs are in `fusion/champion.json`, the neutron calculations are in [fusion/neutronics/](fusion/neutronics/), and open problems are in [fusion/RESEARCH.md](fusion/RESEARCH.md).
 
 **Please read this before getting excited:** no machine has ever produced net electricity from fusion. This is a quick whole-machine estimate. It leaves out turbulence, plasma disruptions, wall damage, tritium handling, long-pulse current drive and cost. A real reactor involves intense radiation, tritium and dangerous voltages, and is work for licensed laboratories, not garages.
 
