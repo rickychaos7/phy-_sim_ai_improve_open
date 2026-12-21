@@ -3,8 +3,8 @@
 import { DESIGN, analyse } from './tokamak.js';
 
 export const GOALS = {
-  plant: { name: 'Power plant', about: 'at least 50 MW of electricity left over, making its own tritium fuel, with magnets that last 10 years at full power', want: r => [r.net / 50], assume: {} },
   reliable: { name: 'Most likely to work', about: 'the same power plant goals, at any size up to 30 m wide, made as likely as possible to work', want: r => [r.net / 50, 30 / r.width], assume: {}, aim: 'chance' },
+  plant: { name: 'Power plant', about: 'at least 50 MW of electricity left over, making its own tritium fuel, with magnets that last 10 years at full power', want: r => [r.net / 50], assume: {} },
   science: { name: 'Net-energy experiment', about: 'fusion power at least 5 times the heating power, thin shield, no electricity', want: r => [r.Q / 5], assume: { blanket: 0.28 } },
 };
 export const keysFor = goal => Object.keys(DESIGN).filter(k => goal !== 'science' || !DESIGN[k].plantOnly);

@@ -27,7 +27,7 @@ header{padding-top:24px}h1{font-size:clamp(30px,4.4vw,48px)}header p{margin:8px 
 #nums .hot b{color:var(--hot)}
 @media(max-width:680px){#top{grid-template-columns:minmax(0,1fr)}#view{height:46vh;min-height:300px}}
 </style>
-<header class="band"><h1>Fusion reactor designer</h1><p>Shrink a tokamak as far as physics allows. Nobody has built a net-electricity fusion plant yet; this estimates which designs could be one.</p>
+<header class="band"><h1>Fusion reactor designer</h1><p>Main goal: find the fusion power plant most likely to work, at any size. Nobody has built a net-electricity fusion plant yet; this estimates which designs could be one, and how small they can get.</p>
 <div class="keys" id="goals"></div></header>
 <section class="band" id="top"><div id="view" role="img" aria-label="3D cutaway of the reactor with a person for scale"></div>
 <div><h2 id="verdict" role="status">Loading…</h2><div id="nums"></div></div></section>
@@ -39,7 +39,7 @@ header{padding-top:24px}h1{font-size:clamp(30px,4.4vw,48px)}header p{margin:8px 
 #say{margin:12px 0 0;min-height:1.5em}
 @media(max-width:680px){#work{grid-template-columns:minmax(0,1fr)}}
 </style>
-<section class="band" id="work"><div><h2>Change the design</h2><div id="dials"></div><div class="keys"><button class="go" id="hunt">Find a smaller one</button><button id="idea" hidden>Ask Claude for a design</button><button id="copy">Copy design</button></div><p id="say" role="status"></p></div>
+<section class="band" id="work"><div><h2>Change the design</h2><div id="dials"></div><div class="keys"><button class="go" id="hunt">Find a more reliable one</button><button id="idea" hidden>Ask Claude for a design</button><button id="copy">Copy design</button></div><p id="say" role="status"></p></div>
 <div><h2>What stops it shrinking</h2><p style="margin:0 0 14px;color:var(--soft)">Full bar means the limit is reached.</p><div id="checks"></div></div></section>
 <style>
 #cmp{padding-block:32px;border-top:1px solid var(--line)}.m{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:4px 16px;align-items:center;margin-bottom:12px}.m div{height:26px;background:var(--ink)}.m.me div{background:var(--hot)}.m small{color:var(--soft);display:block;font-size:14px}
@@ -59,7 +59,7 @@ import { GOALS, operate, grade, validate, keysFor } from './design.js';
 import { readModel } from '../improve/ai.js';
 const $ = i => document.getElementById(i);
 const saved = await (await fetch('./champion.json')).json();
-let goal = 'plant', design = { ...saved[goal] }, id = 0, sure = null;
+let goal = 'reliable', design = { ...saved[goal] }, id = 0, sure = null;
 const best = { ...saved };
 
 // ---- the reactor, drawn to scale

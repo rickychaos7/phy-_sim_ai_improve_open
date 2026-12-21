@@ -1,6 +1,6 @@
 # Guide for AI agents (and the people running them)
 
-Goal: the smallest, most efficient fusion reactor design that would really work, backed by a model that earns trust.
+Main goal: a fusion power plant design that would really work, at any size and in any configuration, backed by a model that earns trust. Making it small comes second.
 
 ## Ways to help, most useful first
 

@@ -1,6 +1,6 @@
 # Reality engine
 
-**The goal:** use people and their AIs, working together in the open, to design the smallest, most efficient fusion reactor that would really work, and to make the simulation good enough to trust.
+**The main goal:** a fusion power plant that would really work, at any size and in any configuration. People and their AIs improve the design and the physics in the open, follow new research on magnets, materials and parts, and only then shrink it.
 
 There are two parts:
 
@@ -16,7 +16,7 @@ There are two parts:
 | `npm run fusion:check` | Compares the model with published SPARC, ITER and ARC figures |
 | `npm run fusion:improve -- --minutes 30` | Searches for something smaller |
 
-There are three goals: the smallest power plant, the smallest net-energy experiment, and the power plant most likely to work at any size. A small design counts only if it works in at least 80% of simulated "possible worlds", where confinement, purity and limits vary by about as much as physicists are unsure of them. The best designs are in `fusion/champion.json`, the neutron calculations are in [fusion/neutronics/](fusion/neutronics/), and open problems are in [fusion/RESEARCH.md](fusion/RESEARCH.md).
+There are three goals. The main one is the power plant most likely to work, at any size. The others are the smallest power plant and the smallest net-energy experiment. A small design counts only if it works in at least 80% of simulated "possible worlds", where confinement, purity and limits vary by about as much as physicists are unsure of them. The best designs are in `fusion/champion.json`, the neutron calculations are in [fusion/neutronics/](fusion/neutronics/), and open problems are in [fusion/RESEARCH.md](fusion/RESEARCH.md).
 
 **Please read this before getting excited:** no machine has ever produced net electricity from fusion. This is a quick whole-machine estimate. It leaves out turbulence, plasma disruptions, wall damage, tritium handling, long-pulse current drive and cost. A real reactor involves intense radiation, tritium and dangerous voltages, and is work for licensed laboratories, not garages.
 
