@@ -10,7 +10,7 @@ from simsopt import load
 from simsopt.field import BiotSavart, InterpolatedField, Coil, Current, trace_particles_starting_on_surface, SurfaceClassifier, LevelsetStoppingCriterion
 from simsopt.geo import SurfaceRZFourier
 from simsopt.util.constants import ALPHA_PARTICLE_MASS, ALPHA_PARTICLE_CHARGE, FUSION_ALPHA_PARTICLE_ENERGY
-from coils import surface, FILES
+from coils import surface, FILES, load_set
 
 WOUT = {'QA': 'wout_LandremanPaul2021_QA_lowres.nc', 'QH': 'wout_LandremanPaul2021_QH_reactorScale_lowres_reference.nc'}
 
@@ -43,4 +43,6 @@ def losses(shape, bs, n=200, tmax=1e-2, degree=3, grid=20, minor=1.7, field=5.7,
 
 
 if __name__ == '__main__':
-    print(json.dumps(losses(sys.argv[1], load(sys.argv[2]), **(json.loads(sys.argv[3]) if len(sys.argv) > 3 else {}))))
+    f = sys.argv[2]; d = json.load(open(f))
+    bs = BiotSavart(load_set(f)[4]) if 'curves' in d else load(f)  # compact set (coils.save) or a full SIMSOPT file
+    print(json.dumps(losses(sys.argv[1], bs, **(json.loads(sys.argv[3]) if len(sys.argv) > 3 else {}))))

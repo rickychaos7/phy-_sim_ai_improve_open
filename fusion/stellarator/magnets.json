@@ -355,5 +355,149 @@
    1304842,
    422240
   ]
+ },
+ {
+  "id": "QH-5-0.13-3.2-r",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1328,
+  "spacing": 0.0597,
+  "length": 3.2,
+  "error": 0.0010247576036533808,
+  "worstError": 0.006164132820309592,
+  "lost": 0.0,
+  "particles": 300,
+  "peak": [
+   1.3614,
+   0.03221
+  ],
+  "current": 174697,
+  "energy": [
+   981990,
+   344179
+  ],
+  "force": 201458,
+  "energyWeight": 0.0,
+  "forceWeight": 0.0
+ },
+ {
+  "id": "QH-5-0.13-3.2-e0.001",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1307,
+  "spacing": 0.0594,
+  "length": 3.18,
+  "error": 0.0011152131706397065,
+  "worstError": 0.005993521702648996,
+  "lost": 0.0,
+  "particles": 300,
+  "peak": [
+   1.0274,
+   0.03646
+  ],
+  "current": 174702,
+  "energy": [
+   903268,
+   334635
+  ],
+  "force": 190656,
+  "energyWeight": 0.001,
+  "forceWeight": 0.0
+ },
+ {
+  "id": "QH-5-0.13-3.2-e0.01",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1269,
+  "spacing": 0.0558,
+  "length": 2.88,
+  "error": 0.0024189065707310256,
+  "worstError": 0.01161061362431831,
+  "lost": 0.0033333333333333335,
+  "particles": 300,
+  "peak": [
+   0.937,
+   0.03709
+  ],
+  "current": 174720,
+  "energy": [
+   544705,
+   291552
+  ],
+  "force": 173514,
+  "energyWeight": 0.01,
+  "forceWeight": 0.0
+ },
+ {
+  "id": "QH-5-0.13-3.2-e0.03",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1183,
+  "spacing": 0.053,
+  "length": 2.72,
+  "error": 0.003641250034694273,
+  "worstError": 0.014925640479828532,
+  "lost": 0.0033333333333333335,
+  "particles": 300,
+  "peak": [
+   0.8843,
+   0.03617
+  ],
+  "current": 174707,
+  "energy": [
+   375290,
+   269357
+  ],
+  "force": 162975,
+  "energyWeight": 0.03,
+  "forceWeight": 0.0
+ },
+ {
+  "id": "QH-5-0.13-3.2-f0.001",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1254,
+  "spacing": 0.0639,
+  "length": 3.2,
+  "error": 0.0013570778649016307,
+  "worstError": 0.007496111416044256,
+  "lost": 0.0,
+  "particles": 300,
+  "peak": [
+   0.9519,
+   0.03608
+  ],
+  "current": 174704,
+  "energy": [
+   857145,
+   346178
+  ],
+  "force": 172484,
+  "energyWeight": 0.0,
+  "forceWeight": 0.001
+ },
+ {
+  "id": "QH-5-0.13-3.2-f0.01",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1197,
+  "spacing": 0.0772,
+  "length": 3.2,
+  "error": 0.00275303236195159,
+  "worstError": 0.014997044067764257,
+  "lost": 0.0,
+  "particles": 300,
+  "peak": [
+   0.8635,
+   0.03578
+  ],
+  "current": 174648,
+  "energy": [
+   611837,
+   352414
+  ],
+  "force": 154969,
+  "energyWeight": 0.0,
+  "forceWeight": 0.01
  }
 ]

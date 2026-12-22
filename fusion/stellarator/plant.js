@@ -53,7 +53,8 @@ export function operate(d, magnet, assume, limits) {
   for (const t of [1, 0.85, 1.15, 0.7, 1.3, 1.5]) for (const n of [1, 0.85, 1.15, 0.7, 1.3, 0.55]) { const r = analyse({ ...d, T: d.T * t, n: d.n * n }, magnet, assume, limits); if (r.works) return r; if (!best || r.miss < best.miss) best = r; }
   return best;
 }
-export function chance(d, magnet, q, worlds = 200) { let k = 0; for (let i = 0; i < worlds; i++) if (operate(d, magnet, ...world(q)).works) k++; return k / worlds; }
+// steelScale > 1 asks how the chance falls if real structures need more steel than assumed.
+export function chance(d, magnet, q, worlds = 200, steelScale = 1) { let k = 0; for (let i = 0; i < worlds; i++) { const [a, l] = world(q); a.steel *= steelScale; if (operate(d, magnet, a, l).works) k++; } return k / worlds; }
 
 // Look for the machine most likely to work (aim 'chance') or the smallest reliable one ('size').
 const cut = (k, v) => Number(Math.min(DESIGN[k].max, Math.max(DESIGN[k].min, v)).toPrecision(4));

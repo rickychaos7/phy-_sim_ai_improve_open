@@ -1,7 +1,10 @@
 """Shape a stellarator's magnets with SIMSOPT.
 
-Starts from plain round coils and bends them until their field matches a target
-plasma shape. The target shapes, "QA" and "QH", are the precisely symmetric ones
+Starts from plain round coils (or a saved set) and bends them until their field
+matches a target plasma shape. Two optional extra targets push the magnets to
+store less energy (B2Energy) and to push on themselves less (LpCurveForce), from
+Hurwitz, Landreman, Huslage and Kaptanoglu, Nucl. Fusion 65 056044 (2025),
+arXiv 2410.09337. The target shapes, "QA" and "QH", are the precisely symmetric ones
 published by Landreman and Paul (arXiv 2108.03705). All lengths are per metre of
 major radius, so results scale to any size.
 """
@@ -9,6 +12,8 @@ import json, os, sys
 import numpy as np
 from scipy.optimize import minimize
 from simsopt.field import BiotSavart, Current, coils_via_symmetries
+from simsopt.field.force import B2Energy, LpCurveForce
+from simsopt.field.selffield import regularization_circ
 from simsopt.geo import (SurfaceRZFourier, create_equally_spaced_curves, CurveLength, CurveCurveDistance,
                          MeanSquaredCurvature, LpCurveCurvature, CurveSurfaceDistance)
 from simsopt.objectives import SquaredFlux, QuadraticPenalty
@@ -30,30 +35,71 @@ def field_error(s, bs):
     return float(e.mean()), float(e.max())
 
 
-def design(shape='QA', ncoils=4, gap=0.2, length=5.0, spacing=0.08, bend=6.0, order=6, iters=400, start_radius=None, seed=0):
-    """gap: least distance from coil centre to plasma. length: most length per coil. bend: sharpest curvature."""
-    s = surface(shape); a = s.minor_radius()
-    base = create_equally_spaced_curves(ncoils, s.nfp, stellsym=True, R0=1.0, R1=start_radius or a + gap + 0.12, order=order, numquadpoints=120)
-    current = [Current(1.0) * 1e5 for _ in range(ncoils)]; current[0].fix_all()
-    if seed:
-        rng = np.random.default_rng(seed)
-        for c in base: c.x = c.x + 0.01 * rng.normal(size=c.x.shape)
-    coils = coils_via_symmetries(base, current, s.nfp, True); bs = BiotSavart(coils); curves = [c.curve for c in coils]
+def metrics(s, coils, wind=0.03):
+    """Stored energy W/B^2 (J per T^2 at 1 m) and the force on the magnets per metre of
+    winding (largest and average, N/m per T^2 at 1 m), for conductor radius `wind`."""
+    from simsopt.field import RegularizedCoil
+    reg = [c if isinstance(c, RegularizedCoil) else RegularizedCoil(c.curve, c.current, regularization_circ(wind)) for c in coils]
+    bs = BiotSavart(reg); bs.set_points(s.gamma().reshape((-1, 3))); B = float(bs.AbsB().mean())
+    W = float(B2Energy(reg).J()) * 1e6
+    n = len(coils) // (2 * s.nfp); f = np.concatenate([np.linalg.norm(c.force(reg), axis=1) for c in reg[:n]])
+    return dict(energy=W / B**2, force_max=float(f.max()) / B**2, force_mean=float(f.mean()) / B**2, B=B)
+
+
+def save(path, shape, base, current):
+    """Coil set in a few kilobytes: the Fourier shape of each different coil and its current."""
+    json.dump(dict(shape=shape, order=base[0].order, curves=[[round(float(v), 7) for v in c.x] for c in base], currents=[float(c.get_value()) for c in current]), open(path, 'w'))
+
+
+def load_set(path, wind=0.03):
+    from simsopt.geo import CurveXYZFourier
+    d = json.load(open(path)); s = surface(d['shape']); base = []
+    for x in d['curves']:
+        c = CurveXYZFourier(120, d['order']); c.x = x; base.append(c)
+    current = [Current(1.0) * i for i in d['currents']]
+    return d['shape'], s, base, current, coils_via_symmetries(base, current, s.nfp, True, [regularization_circ(wind)] * len(base))
+
+
+def design(shape='QA', ncoils=4, gap=0.2, length=5.0, spacing=0.08, bend=6.0, order=6, iters=400, start_radius=None, seed=0, energy=0.0, force=0.0, start=None, wind=0.03, steps=(1, 10, 100), fix_currents=None):
+    """gap: least distance from coil centre to plasma. length: most length per coil. bend: sharpest curvature.
+    energy, force: weights on stored energy and on magnet force, relative to the starting set's values (computed on every 2nd point for speed; reported values use all points).
+    start: a saved set (see save) to begin from instead of round coils. wind: conductor radius per metre.
+    fix_currents: keep every current as it is (default: whenever energy or force is weighted). Otherwise the
+    optimiser lowers the energy simply by weakening the whole field, which helps nothing."""
+    if start:
+        shape, s, base, current, coils = load_set(start, wind); ncoils = len(base); current[0].fix_all()
+    else:
+        s = surface(shape); a = s.minor_radius()
+        base = create_equally_spaced_curves(ncoils, s.nfp, stellsym=True, R0=1.0, R1=start_radius or a + gap + 0.12, order=order, numquadpoints=120)
+        current = [Current(1.0) * 1e5 for _ in range(ncoils)]; current[0].fix_all()
+        if seed:
+            rng = np.random.default_rng(seed)
+            for c in base: c.x = c.x + 0.01 * rng.normal(size=c.x.shape)
+        coils = coils_via_symmetries(base, current, s.nfp, True, [regularization_circ(wind)] * ncoils)
+    if fix_currents if fix_currents is not None else (energy or force):
+        for c in current: c.fix_all()
+    bs = BiotSavart(coils); curves = [c.curve for c in coils]
     bs.set_points(s.gamma().reshape((-1, 3))); round_error = field_error(s, bs)
     flux = SquaredFlux(s, bs, definition='normalized'); lens = [CurveLength(c) for c in base]
     cc = CurveCurveDistance(curves, spacing, num_basecurves=ncoils); cs = CurveSurfaceDistance(curves, s, gap)
     limits = 1e-1 * sum(QuadraticPenalty(l, length, 'max') for l in lens) + 1e2 * cc + 1e2 * cs \
         + 1e-4 * sum(LpCurveCurvature(c, 2, bend) for c in base) + 1e-4 * sum(QuadraticPenalty(MeanSquaredCurvature(c), bend, 'max') for c in base)
-    for weight in (1, 10, 100):  # press harder on field quality as the shape settles
+    if energy:
+        We = B2Energy(coils, downsample=2); limits = limits + (energy / float(We.J())) * We
+    if force:
+        Fl = LpCurveForce(coils[:ncoils], coils, p=4, downsample=2); limits = limits + (force / float(Fl.J())) * Fl
+    for weight in steps:  # press harder on field quality as the shape settles
         J = weight * flux + limits
         def f(x): J.x = x; return J.J(), J.dJ()
         r = minimize(f, J.x, jac=True, method='L-BFGS-B', options={'maxiter': iters, 'maxcor': 200}, tol=1e-14); J.x = r.x
     mean, worst = field_error(s, bs)
-    return dict(shape=shape, coils=ncoils, total_coils=len(coils), gap_wanted=gap, length_wanted=length, mean_error=mean, max_error=worst, round_error=round_error[0],
-                lengths=[float(l.J()) for l in lens], gap=float(cs.shortest_distance()), spacing=float(cc.shortest_distance()), bend=float(max(c.kappa().max() for c in base)),
-                aspect=float(1 / a), currents=[float(c.get_value()) for c in current]), bs, s
+    out = dict(shape=shape, coils=ncoils, total_coils=len(coils), gap_wanted=gap, length_wanted=length, energy_weight=energy, force_weight=force, mean_error=mean, max_error=worst, round_error=round_error[0],
+               lengths=[float(l.J()) for l in lens], gap=float(cs.shortest_distance()), spacing=float(cc.shortest_distance()), bend=float(max(c.kappa().max() for c in base)),
+               aspect=float(1 / s.minor_radius()), currents=[float(c.get_value()) for c in current])
+    out.update(metrics(s, coils, wind))
+    return out, bs, s, base, current
 
 
 if __name__ == '__main__':
-    r, bs, s = design(**json.loads(sys.argv[1])); print(json.dumps(r))
-    if len(sys.argv) > 2: bs.save(sys.argv[2])
+    r, bs, s, base, current = design(**json.loads(sys.argv[1])); print(json.dumps(r))
+    if len(sys.argv) > 2: save(sys.argv[2], r['shape'], base, current)

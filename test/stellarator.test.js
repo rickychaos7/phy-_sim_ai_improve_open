@@ -14,3 +14,10 @@ test('the best stellarator passes, and its published chance is repeatable', () =
 test('leaky magnets and weak steel are refused', () => {
   assert.ok(!analyse(best.design, { ...magnet, lost: 0.2 }).works); assert.ok(!analyse(best.design, magnet, { steel: 6 }).works);
 });
+test('magnet sets optimised for less stored energy store less, and the steel stress test bites', () => {
+  const low = sets.filter(m => m.energyWeight > 0);
+  assert.ok(low.length > 0, 'low-energy sets are listed');
+  const parent = sets.find(m => m.id === 'QH-5-0.13-3.2-r'), at = (m, r) => m.energy[0] - m.energy[1] * Math.log(r);
+  for (const m of low) assert.ok(at(m, 0.03) < at(parent, 0.03), `${m.id} stores less than the set it started from`);
+  assert.ok(chance(best.design, magnet, rng(3), 300, 1.5) < chance(best.design, magnet, rng(3), 300), 'more steel lowers the chance');
+});
