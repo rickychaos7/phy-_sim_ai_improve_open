@@ -14,3 +14,7 @@ test('the best stellarator passes, and its published chance is repeatable', () =
 test('leaky magnets and weak steel are refused', () => {
   assert.ok(!analyse(best.design, { ...magnet, lost: 0.2 }).works); assert.ok(!analyse(best.design, magnet, { steel: 6 }).works);
 });
+test('magnet steel is never less than the calculated minimum', () => {
+  const r = analyse(best.design, magnet), [least, bending] = r.steelTonnes;
+  near(least, 3.54 * r.energy / 660e6 * 7.8, 0.001, 'tonnes'); assert.ok(least > r.energy / 660e6 * 7.8 && bending === 2 * least);
+});
