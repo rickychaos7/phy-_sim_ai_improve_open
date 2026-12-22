@@ -25,3 +25,8 @@ test('magnet steel is never less than the calculated minimum', () => {
   const r = analyse(best.design, magnet), [least, bending] = r.steelTonnes;
   near(least, magnet.frame.total * r.energy / 660e6 * 7.8, 0.001, 'tonnes'); assert.ok(least > r.energy / 660e6 * 7.8 && bending === 2 * least);
 });
+test('width includes how far the magnets swing out', () => {
+  const r = analyse(best.design, magnet), coils = read('shapes.json').coils[magnet.id]; let far = 0;
+  for (const c of coils) for (let i = 0; i < c.length; i += 3) far = Math.max(far, Math.hypot(c[i], c[i + 1]));
+  assert.ok(r.width >= 2 * far * best.design.R);
+});

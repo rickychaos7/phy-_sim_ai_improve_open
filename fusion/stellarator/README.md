@@ -2,6 +2,20 @@
 
 A stellarator shapes its magnets so the field alone holds the plasma. No large current has to be driven through it, so it avoids the tokamak's two worst habits: pulses that end and sudden crashes. We designed 17 magnet sets with [SIMSOPT](https://github.com/hiddenSymmetries/simsopt) for two published plasma shapes (Landreman and Paul, 2022): QA (two-fold) and QH (four-fold).
 
+## Correction: the plants are wider than we said (Dec 21, 2026)
+
+Building the ring in CAD (`cad.py`) showed that our width left out how far the twisted magnets swing outward, to almost twice the ring radius. Every width written before this ("30 m", "34 m", "40 m", "35.7 m") is too small. Chances of working and ring radii are not affected, but a design we called 40 m wide is really about 60 m. At true widths:
+
+| True width up to | QH-5-0.13-3.2 | (1.5 times the steel) | QH-5-0.13-3.2-f0.01, lower force | (1.5 times the steel) |
+|---|---|---|---|---|
+| 45 m | not run | | 78% | 22% |
+| 50 m | 36% | 8% | 91% | 65% |
+| 55 m | not run | | 96% | 48% |
+| 60 m | 75% | 27% | 95% | 53% |
+| 70 m | 88% | 32% | 98% | 70% |
+
+The published lower-force design (13.8 m ring radius) is about 56 m wide and 26 m tall, with 0.17 m between its closest magnets and 1.19 m from magnet surface to plasma. Tables further down keep the old widths. Coils that swing out less are now worth looking for.
+
 ## Results
 
 | Magnets | Field error | Fast helium lost | Best chance up to 30 m wide |
@@ -68,4 +82,5 @@ Coil sets are saved compactly in `coilsets/` (`coils.save`, a few kB each; `fram
 ## Files
 
 - `coils.py`, `scan.py` design magnets; `tradeoff.py` re-shapes a set for less energy or force; `add.py` puts new sets into `magnets.json`; `search.js` finds the best chance per width (`node fusion/stellarator/search.js id 30,40 300 1.5`); `alphas.py`, `test_all.py` follow fast helium; `peak.py` finds the field at the magnets; `energy.py` the stored energy; `frame.py` the steel; `collect.py` gathers it into `magnets.json` and `shapes.json`. Set `SIMSOPT_FILES` to SIMSOPT's `tests/test_files` folder (and `COILSETS` for `energy.py`). `collect.py` still has paths from the first machine; the first 17 sets were not saved.
+- `cad.py` saves the best design as STEP files for Onshape or SolidWorks (needs cadquery).
 - `plant.js` is the whole-plant estimate. On PROCESS's own stellarator example it gives 2,768 MW of fusion (PROCESS: 2,973), 2.95 s confinement (3.04) and 4.08% pressure (4.00).

@@ -41,7 +41,7 @@ export function analyse(d, magnet, assume = {}, limits = {}) {
     ['wall', 'Neutron load on the wall', wall * 1.5 / lim.wall], ['tritium', 'Makes enough of its own fuel', lim.tritium / tbr], ['magnetlife', 'Magnets last 10 years of full power', lim.magnetYears / years],
   ].map(([id, name, use]) => ({ id, name, use: Number.isFinite(use) ? use : 9, ok: use <= 1 }));
   const steelTonnes = magnet.frame ? [magnet.frame.total, 2 * magnet.frame.total].map(k => k * energy / c.sigma * 7.8) : null; // least, and with bending
-  const width = 2 * (R + a + need + r + c.shell * R), short = Math.max(0, 1 - net / lim.net);
+  const width = 2 * ((magnet.reach ?? 1 + a / R + need / R) * R + r + c.shell * R) /* reach: how far out the twisted coils really swing, over R; found when we built the ring in CAD */, short = Math.max(0, 1 - net / lim.net);
   return { width, a, volume, fusion, alpha, neutron, radiation, stored, loss, lossFit, tau, heating, Q: heating > 0 ? fusion / heating : Infinity, beta, sudo, need, blanket, coilRadius: r, winding, energy, steelTonnes, Bcoil, tbr, years, wall, heat, gross, net, checks, works: !short && checks.every(x => x.ok), miss: short + checks.reduce((s, x) => s + Math.max(0, x.use - 1), 0) };
 }
 const bellOf = q => () => Math.sqrt(-2 * Math.log(1 - q())) * Math.cos(2 * Math.PI * q());
