@@ -12,29 +12,48 @@ A stellarator shapes its magnets so the field alone holds the plasma. No large c
 | QH-5-0.13-3.2 | 0.10% | 0 of 300 | 30% |
 | QH-6-0.16-3.8 | 0.05% | 0 of 300 | 30% |
 
-With QH-5-0.13-3.2 the chance rises to 52% at 34 m and 77% at 40 m wide. "Chance" counts only the unknowns in this model.
+With QH-5-0.13-3.2 the chance rises to about 52% at 34 m and 76% at 40 m wide. "Chance" counts only the unknowns in this model.
 
+## How much steel?
+
+`frame.py` pushes every coil with its real magnetic force and finds the least steel that can hold the whole ring, then rebuilds it with coils that also bend. Steel is given as a multiple of stored energy / allowed stress (660 MPa).
+
+| QH-5-0.13-3.2 | Steel |
+|---|---|
+| Our earlier assumption | 2 |
+| Least possible with one thin layer of ties | 7.5 |
+| Least possible with a deep lattice outside the coils | 3.5 |
+| Same, with one gap in five opened for maintenance | 3.9 |
+| Lattice doubled so that 95% of the coil stays within the limit when bending is counted | 7.1 |
+
+So the total was badly underestimated. For the 40 m plant it means about 11,000 tonnes of steel at the very best and about 23,000 with bending. But three quarters of it sits outside the coils, where it does not take space from the blanket. The part wrapped round each coil comes out at 0.9 to 1.9, close to the 2 we assumed, so the chance of working barely moves.
+
+Even the doubled lattice still has spots at up to 1.7 times the limit in the coils and 2.6 times in some ties, so it is not a finished structure. Making those spots thicker is the next job.
+
+QH-5-0.13-3.2 also needs the least steel of all 17 sets. Three sets (QA-4-0.4-6.5, QA-4-0.45-7, QH-5-0.22-4.6) could not be held at all in the room they have.
+
+**Checks.** Textbook rings match within 1%. The member forces add up to the magnetic load's own total within 0.1%. For five coils held at eight points, the independent 3-D code [coil-fem](https://github.com/lankef/coil-fem) gives a strain energy of 36.5 MJ against our 36.8, a largest movement of 42 mm against 37, and an average stress of 301 MPa against 328, once both grip the coils over about the same length.
 ### Magnets that push on themselves less (Dec 21, 2026)
 
-`coils.py` can now also aim for less stored energy (SIMSOPT's `B2Energy`) or less force on the magnets (`LpCurveForce`, p = 4), as in [Hurwitz, Landreman, Huslage and Kaptanoglu (2025)](https://arxiv.org/abs/2410.09337). We started from a fresh copy of QH-5-0.13-3.2 (`-r`, which reproduces the old set: field error 0.10%, energy within 0.5%) and re-shaped it with the currents held fixed, keeping the same limits. Chance is the best found up to that width, over 1,000 possible worlds; "more steel" asks for 1.5 times the assumed steel.
+`coils.py` can now also aim for less stored energy (SIMSOPT's `B2Energy`) or less force on the magnets (`LpCurveForce`, p = 4), as in [Hurwitz, Landreman, Huslage and Kaptanoglu (2025)](https://arxiv.org/abs/2410.09337). We started from a fresh copy of QH-5-0.13-3.2 (`-r`, which reproduces the old set: field error 0.10%, energy within 0.5%, steel 3.53 against 3.54) and re-shaped it with the currents held fixed, keeping the same limits. Chance is the best found up to that width, over 1,000 possible worlds, with the steel model above; "more steel" asks for 1.5 times the steel round each coil. Total steel is from `frame.py`, relative to `-r`.
 
-| Magnets | Field error | Stored energy | Peak force | Gap | Fast helium lost | Chance at 30 m (more steel) | at 40 m (more steel) |
-|---|---|---|---|---|---|---|---|
-| QH-5-0.13-3.2-r | 0.10% | 100% | 100% | 0.133 | 0 of 300 | 31% (2%) | 79% (19%) |
-| -e0.001 | 0.11% | 95% | 95% | 0.131 | 0 of 300 | 33% (5%) | 84% (31%) |
-| -e0.01 | 0.24% | 72% | 86% | 0.127 | 1 of 300 | 34% (4%) | 84% (31%) |
-| -e0.03 | 0.36% | 60% | 81% | 0.118 | 1 of 300 | 29% (2%) | 82% (30%) |
-| -f0.001 | 0.14% | 95% | 86% | 0.125 | 0 of 300 | 51% (8%) | 90% (46%) |
-| **-f0.01** | 0.28% | 84% | 77% | 0.120 | 0 of 300 | **90% (45%)** | **95% (79%)** |
+| Magnets | Field error | Stored energy | Peak force | Total steel | Gap | Fast helium lost | Chance at 30 m (more steel) | at 40 m (more steel) |
+|---|---|---|---|---|---|---|---|---|
+| QH-5-0.13-3.2-r | 0.10% | 100% | 100% | 100% | 0.133 | 0 of 300 | 25% (2%) | 70% (11%) |
+| -e0.001 | 0.11% | 95% | 95% | 100% | 0.131 | 0 of 300 | 26% (1%) | 80% (21%) |
+| -e0.01 | 0.24% | 72% | 86% | 72% | 0.127 | 1 of 300 | 15% (1%) | 82% (23%) |
+| -e0.03 | 0.36% | 60% | 81% | 63% | 0.118 | 1 of 300 | 19% (1%) | 77% (19%) |
+| -f0.001 | 0.14% | 95% | 86% | 97% | 0.125 | 0 of 300 | 43% (7%) | 86% (31%) |
+| **-f0.01** | 0.28% | 84% | 77% | 70% | 0.120 | 0 of 300 | **87% (34%)** | **96% at 35.7 m (56%)** |
 
 What we learned:
-- **Less force helps far more than less energy.** Cutting stored energy by 40% barely helped, because the coils got there by hugging the plasma and each other, which leaves less room for blanket and steel. Cutting peak force by 23% lowered the strongest field at the magnet by about 16% (peak.py; SIMSOPT's own self-field calculation agrees on the direction) and spread the coils further apart. A stronger plasma field is then allowed, which keeps plasma pressure further from its limit.
+- **Less force helps far more than less energy.** Cutting stored energy by 40% barely helped the plant, because the coils got there by hugging the plasma and each other, which leaves less room for blanket and steel. Cutting peak force by 23% lowered the strongest field at the magnet by about 16% (peak.py; SIMSOPT's own self-field calculation agrees on the direction), spread the coils further apart and cut the total steel by 30%. A stronger plasma field is then allowed, which keeps plasma pressure further from its limit.
 - **The price is field quality and gap**, as the paper found: the field error rose from 0.10% to 0.28% and the coil-plasma gap shrank by 10%. Fast helium was still held: 0 of 300 over 0.01 s, and 0 of 200 over 0.03 s (three times longer). Real slowing down takes longer still and includes collisions, so losses could yet appear.
 - Stored energy from SIMSOPT and from our own `energy.py` agree within 0.5% on every set; a round loop matches the textbook inductance and force formulas within 0.1%.
 
-**Unchecked**: no whole-plant second code was run on these. PROCESS's stellarator model uses its own coil scalings and cannot take our coils. The steel factor is still assumed (focus step 2: a real stress calculation).
+**Unchecked**: no whole-plant second code was run on these. PROCESS's stellarator model uses its own coil scalings and cannot take our coils.
 
-Coil sets are saved compactly in `coilsets/` (`coils.save`, a few kB each), with the runs in `designs.jsonl`, `alphas.jsonl` and `plant.jsonl`.
+Coil sets are saved compactly in `coilsets/` (`coils.save`, a few kB each; `framejson.py` adds their steel), with the runs in `designs.jsonl`, `alphas.jsonl` and `plant.jsonl`.
 
 **What limited it was steel.** Before we counted the steel that holds the magnets together, the same search claimed 96% at 28 m. The virial theorem gives the least steel possible (stored energy / stress); we assume real structures need twice that. If they need half as much again, the 40 m design falls to about 16%. So the most useful next step is a real stress calculation, or a coil shape that stores less energy.
 
@@ -42,10 +61,11 @@ Coil sets are saved compactly in `coilsets/` (`coils.save`, a few kB each), with
 
 - Whether the plasma stays stable and keeps its shape at full pressure. The fields are vacuum fields; the 4% pressure limit is assumed.
 - Turbulence. Confinement uses the ISS04 fit to past stellarators.
+- Buckling, gravity, cooling shrinkage, welds and fatigue in the steel, and how far the whole ring moves.
 - Magnet placement errors, the exhaust, and openings for pipes and maintenance.
 - Fast helium was followed for 0.01 s without collisions. It takes longer than that to slow down, so real losses would be higher.
 
 ## Files
 
-- `coils.py`, `scan.py` design magnets; `tradeoff.py` re-shapes a set for less energy or force; `add.py` puts new sets into `magnets.json`; `search.js` finds the best chance per width (`node fusion/stellarator/search.js id 30,40 300 1.5`); `alphas.py`, `test_all.py` follow fast helium; `peak.py` finds the field at the magnets; `energy.py` the stored energy; `collect.py` gathers it into `magnets.json` and `shapes.json`. Set `SIMSOPT_FILES` to SIMSOPT's `tests/test_files` folder (and `COILSETS` for `energy.py`). `collect.py` still has paths from the first machine; the first 17 sets were not saved.
+- `coils.py`, `scan.py` design magnets; `tradeoff.py` re-shapes a set for less energy or force; `add.py` puts new sets into `magnets.json`; `search.js` finds the best chance per width (`node fusion/stellarator/search.js id 30,40 300 1.5`); `alphas.py`, `test_all.py` follow fast helium; `peak.py` finds the field at the magnets; `energy.py` the stored energy; `frame.py` the steel; `collect.py` gathers it into `magnets.json` and `shapes.json`. Set `SIMSOPT_FILES` to SIMSOPT's `tests/test_files` folder (and `COILSETS` for `energy.py`). `collect.py` still has paths from the first machine; the first 17 sets were not saved.
 - `plant.js` is the whole-plant estimate. On PROCESS's own stellarator example it gives 2,768 MW of fusion (PROCESS: 2,973), 2.95 s confinement (3.04) and 4.08% pressure (4.00).

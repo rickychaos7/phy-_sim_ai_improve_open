@@ -12,7 +12,7 @@ export const DESIGN = {
   n: { min: 0.3, max: 5, unit: '10^20/m^3', about: 'average density' }, T: { min: 3, max: 20, unit: 'keV', about: 'average temperature' },
   breed: { min: 0, max: 0.6, unit: 'm', about: 'fuel-making salt layer' }, be: { min: 0.01, max: 0.05, unit: 'm', about: 'beryllium layer' }, shield: { min: 0.05, max: 0.7, unit: 'm', about: 'tungsten boride shield' },
 };
-export const STELL = { ...ASSUME, H: 1, radShare: 0.6, J: 100e6 /* A/m^2 through the winding itself, assumed */, steel: 2 /* times the least steel that physics allows, assumed */, pulsedCoils: 0, clearance: 0.05, peakN: 1.35, peakT: 2.2, Zeff: 1.3 };
+export const STELL = { ...ASSUME, H: 1, radShare: 0.6, J: 100e6 /* A/m^2 through the winding itself, assumed */, steel: 2 /* steel round each coil, in units of energy / stress; frame.py gives about 1 at best and 1.9 with bending */, shell: 0.04 /* depth of the outer steel lattice over R */, pulsedCoils: 0, clearance: 0.05, peakN: 1.35, peakT: 2.2, Zeff: 1.3 };
 export const SLIMITS = { Bcoil: LIMITS.Bcoil, beta: 4, wall: LIMITS.wall, tritium: LIMITS.tritium, magnetYears: LIMITS.magnetYears, sudo: 1.5, lost: 0.05, net: 50 };
 
 export function analyse(d, magnet, assume = {}, limits = {}) {
@@ -27,7 +27,8 @@ export function analyse(d, magnet, assume = {}, limits = {}) {
   const lossFit = (stored / tau1) ** (1 / 0.39), tau = stored / lossFit, loss = lossFit + c.radShare * radiation, heating = Math.max(0, loss - alpha);
   const sudo = 2.5 * Math.sqrt(loss * B / (R * a * a)) / 10; // Sudo density limit, 10^20
   // Will the blanket, shield and half a magnet fit between plasma and coil centre?
-  // Steel: the virial theorem says volume >= magnetic energy / stress (energy.py).
+  // Steel: the virial theorem says volume >= magnetic energy / stress (energy.py), for bars that only pull.
+  // frame.py finds the real need: about 3.5 times that at best, most of it in a lattice outside the coils.
   const amps = magnet.current * B * R, winding = Math.sqrt(amps / c.J / Math.PI);
   const energy = (magnet.energy[0] - magnet.energy[1] * Math.log(winding / R)) * B * B * R ** 3, steelArea = c.steel * energy / c.sigma / (magnet.length * magnet.total * R), r = Math.sqrt(winding ** 2 + steelArea / Math.PI);
   const blanket = c.vessel + (d.be - 0.01) + d.breed + d.shield, need = blanket + r + c.clearance;
@@ -39,8 +40,9 @@ export function analyse(d, magnet, assume = {}, limits = {}) {
     ['pressure', 'Plasma pressure stays stable', beta / lim.beta], ['density', 'Density limit', n / (lim.sudo * sudo)], ['fast', 'Fast helium is held', (magnet.lost ?? 0) / lim.lost],
     ['wall', 'Neutron load on the wall', wall * 1.5 / lim.wall], ['tritium', 'Makes enough of its own fuel', lim.tritium / tbr], ['magnetlife', 'Magnets last 10 years of full power', lim.magnetYears / years],
   ].map(([id, name, use]) => ({ id, name, use: Number.isFinite(use) ? use : 9, ok: use <= 1 }));
-  const width = 2 * (R + a + need + r), short = Math.max(0, 1 - net / lim.net);
-  return { width, a, volume, fusion, alpha, neutron, radiation, stored, loss, lossFit, tau, heating, Q: heating > 0 ? fusion / heating : Infinity, beta, sudo, need, blanket, coilRadius: r, winding, energy, Bcoil, tbr, years, wall, heat, gross, net, checks, works: !short && checks.every(x => x.ok), miss: short + checks.reduce((s, x) => s + Math.max(0, x.use - 1), 0) };
+  const steelTonnes = magnet.frame ? [magnet.frame.total, 2 * magnet.frame.total].map(k => k * energy / c.sigma * 7.8) : null; // least, and with bending
+  const width = 2 * (R + a + need + r + c.shell * R), short = Math.max(0, 1 - net / lim.net);
+  return { width, a, volume, fusion, alpha, neutron, radiation, stored, loss, lossFit, tau, heating, Q: heating > 0 ? fusion / heating : Infinity, beta, sudo, need, blanket, coilRadius: r, winding, energy, steelTonnes, Bcoil, tbr, years, wall, heat, gross, net, checks, works: !short && checks.every(x => x.ok), miss: short + checks.reduce((s, x) => s + Math.max(0, x.use - 1), 0) };
 }
 const bellOf = q => () => Math.sqrt(-2 * Math.log(1 - q())) * Math.cos(2 * Math.PI * q());
 // One possible world: how nature and engineering might really turn out

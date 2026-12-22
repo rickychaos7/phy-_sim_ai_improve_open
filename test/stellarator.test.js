@@ -21,3 +21,7 @@ test('magnet sets optimised for less stored energy store less, and the steel str
   for (const m of low) assert.ok(at(m, 0.03) < at(parent, 0.03), `${m.id} stores less than the set it started from`);
   assert.ok(chance(best.design, magnet, rng(3), 300, 1.5) < chance(best.design, magnet, rng(3), 300), 'more steel lowers the chance');
 });
+test('magnet steel is never less than the calculated minimum', () => {
+  const r = analyse(best.design, magnet), [least, bending] = r.steelTonnes;
+  near(least, magnet.frame.total * r.energy / 660e6 * 7.8, 0.001, 'tonnes'); assert.ok(least > r.energy / 660e6 * 7.8 && bending === 2 * least);
+});
