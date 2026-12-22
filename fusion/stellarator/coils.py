@@ -60,6 +60,13 @@ def load_set(path, wind=0.03):
     return d['shape'], s, base, current, coils_via_symmetries(base, current, s.nfp, True, [regularization_circ(wind)] * len(base))
 
 
+def load_any(path, wind=0.03):
+    """BiotSavart for a coil file: a compact set written by save(), or a full SIMSOPT file."""
+    if 'curves' in json.load(open(path)): return BiotSavart(load_set(path, wind)[4])
+    from simsopt import load
+    return load(path)
+
+
 def design(shape='QA', ncoils=4, gap=0.2, length=5.0, spacing=0.08, bend=6.0, order=6, iters=400, start_radius=None, seed=0, energy=0.0, force=0.0, start=None, wind=0.03, steps=(1, 10, 100), fix_currents=None):
     """gap: least distance from coil centre to plasma. length: most length per coil. bend: sharpest curvature.
     energy, force: weights on stored energy and on magnet force, relative to the starting set's values (computed on every 2nd point for speed; reported values use all points).

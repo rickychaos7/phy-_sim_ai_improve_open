@@ -19,10 +19,10 @@ if __name__ == '__main__':
     from simsopt.field import Coil, Current
     c = CurveXYZFourier(400, 1); c.x = [0, 0, 1, 0, 1, 0, 0, 0, 0]
     print('loop', energy([Coil(c, Current(1.))], 1, .05) * 2, 'exact', 4e-7 * np.pi * (np.log(160) - 1.75))
-    sys.path.insert(0, sys.argv[1]); from coils import surface
+    sys.path.insert(0, sys.argv[1]); from coils import surface, load_any
     M = json.load(open(sys.argv[1] + '/magnets.json')); shapes = {}
     for m in M:
-        bs = load(os.environ.get('COILSETS', 'coilsets') + '/' + m['id'] + '.json'); s = shapes.setdefault(m['shape'], surface(m['shape']))
+        bs = load_any(os.environ.get('COILSETS', 'coilsets') + '/' + m['id'] + '.json'); s = shapes.setdefault(m['shape'], surface(m['shape']))
         bs.set_points(s.gamma().reshape(-1, 3)); B = bs.AbsB().mean()
         lo, hi = [energy(bs.coils, B, r) for r in (.02, .04)]
         w1 = (lo - hi) / np.log(2); m['energy'] = [round(lo + w1 * np.log(.02)), round(w1)]

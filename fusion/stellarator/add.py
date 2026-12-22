@@ -10,7 +10,7 @@ from peak import ratio
 from energy import energy
 HERE = os.path.dirname(os.path.abspath(__file__))
 if __name__ == '__main__':
-    runs = {r['file'][:-5]: r for r in map(json.loads, open(sys.argv[1]))}; al = {r['id']: r for r in map(json.loads, open(sys.argv[2]))}
+    runs = {r['file'][:-5]: r for r in map(json.loads, open(sys.argv[1]))}; al = {r.get('id') or r['file'][:-5]: r for r in map(json.loads, open(sys.argv[2]))}  # alphas.py gives id, test_all.py gives file
     M = json.load(open(f'{HERE}/magnets.json')); G = json.load(open(f'{HERE}/shapes.json')); folder = sys.argv[3]
     for id in sys.argv[4:]:
         r = runs[id]; sh, s, base, cur, coils = load_set(f'{folder}/{id}.json'); bs = BiotSavart(coils)

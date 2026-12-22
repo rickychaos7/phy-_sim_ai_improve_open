@@ -94,8 +94,8 @@ class Ring:
         self.room = np.array(room).ravel(); self.ties = np.array(sorted(ties)); self.plasma = np.array([np.sqrt(((plasma - p) ** 2).sum(1).min()) for p in self.P])
 
 def ring(m, winding, base='/home/claude/coilsets/'):
-    from simsopt import load; from coils import surface
-    bs = load(base + m['id'] + '.json'); s = surface(m['shape'], 96, 48, 'full torus'); pts = s.gamma().reshape(-1, 3); bs.set_points(pts); return Ring(dict(m, field=bs.AbsB().mean()), bs.coils, pts, winding)
+    from coils import surface, load_any
+    bs = load_any(base + m['id'] + '.json'); s = surface(m['shape'], 96, 48, 'full torus'); pts = s.gamma().reshape(-1, 3); bs.set_points(pts); return Ring(dict(m, field=bs.AbsB().mean()), bs.coils, pts, winding)
 
 class Shell:
     """One repeating section of the ring with a steel lattice outside the magnets: ties between coils,
@@ -141,8 +141,8 @@ class Shell:
         return dict(ok=True, steel=vol.sum(), coil=vol[:N].sum(), mem=mem, F=F, L=L, area=np.abs(F) / s, balance=float((F * L).sum() * self.nfp / self.virial))
 
 def shell(m, winding, base=os.environ.get('COILSETS', '/home/claude/coilsets/'), **k):
-    from simsopt import load; from simsopt.field import BiotSavart; from coils import surface, load_set
-    f = os.path.join(base, m['id'] + '.json'); bs = BiotSavart(load_set(f)[4]) if 'curves' in json.load(open(f)) else load(f)  # compact set (coils.save) or full SIMSOPT file
+    from coils import surface, load_any
+    bs = load_any(os.path.join(base, m['id'] + '.json'))
     s = surface(m['shape'], 96, 48, 'full torus'); pts = s.gamma().reshape(-1, 3); bs.set_points(pts); return Shell(dict(m, field=bs.AbsB().mean()), bs.coils, pts, winding, **k)
 
     

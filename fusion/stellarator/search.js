@@ -8,6 +8,7 @@ const [ids, widths = '30,40', tries = '400', steel] = process.argv.slice(2);
 for (const id of ids.split(',')) for (const widest of widths.split(',').map(Number)) {
   const magnet = sets.find(m => m.id === id); let best = null;
   for (const seed of [1, 2, 3]) { const r = search(magnet, rng(seed), { widest, tries: Number(tries) }); if (!best || r.score < best.score) best = r; }
+  if (best.p === 0 || best.width > widest) { console.log(JSON.stringify({ id, widest, chance: 0, width: Number(best.width.toFixed(2)), note: 'no design within this width passed' })); continue; }
   const p = chance(best.d, magnet, rng(3), 1000);
   const hard = steel ? chance(best.d, magnet, rng(3), 1000, Number(steel)) : undefined;
   console.log(JSON.stringify({ id, widest, chance: p, width: Number(best.width.toFixed(2)), design: best.d, ...(hard !== undefined && { chanceWithMoreSteel: hard }) }));
