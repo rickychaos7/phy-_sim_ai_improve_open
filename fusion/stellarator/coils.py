@@ -46,6 +46,58 @@ def metrics(s, coils, wind=0.03):
     return dict(energy=W / B**2, force_max=float(f.max()) / B**2, force_mean=float(f.mean()) / B**2, B=B)
 
 
+from simsopt._core.optimizable import Optimizable
+from simsopt._core.derivative import derivative_dec
+
+
+class CurveReach(Optimizable):
+    """How far a coil swings out past radius `rmax` from the machine's axis:
+    J = mean over the coil of max(0, R - rmax)^2, with R = sqrt(x^2 + y^2).
+    The plant is as wide as its outermost coil, so this keeps the ring narrow.
+    The rotated and flipped copies of a coil have the same R, so one term per base coil is enough."""
+
+    def __init__(self, curve, rmax):
+        self.curve, self.rmax = curve, rmax
+        super().__init__(depends_on=[curve])
+
+    def J(self):
+        g = self.curve.gamma(); over = np.maximum(0, np.hypot(g[:, 0], g[:, 1]) - self.rmax)
+        return float(np.mean(over ** 2))
+
+    @derivative_dec
+    def dJ(self):
+        g = self.curve.gamma(); R = np.hypot(g[:, 0], g[:, 1]); over = np.maximum(0, R - self.rmax)
+        d = np.zeros_like(g); d[:, 0] = g[:, 0] / R; d[:, 1] = g[:, 1] / R
+        return self.curve.dgamma_by_dcoeff_vjp(2 * over[:, None] * d / len(g))
+
+    return_fn_map = {'J': J, 'dJ': dJ}
+
+
+class MeanField(Optimizable):
+    """Average field strength |B| on the plasma surface. With the currents fixed, the usual field-shape
+    target does not care how strong the field is, so a reach limit can quietly weaken it: more amps per
+    tesla, more stored energy and a higher field at the magnets."""
+
+    def __init__(self, bs, s):
+        self.bs, self.points = bs, s.gamma().reshape((-1, 3))
+        super().__init__(depends_on=[bs])
+
+    def J(self):
+        self.bs.set_points(self.points); return float(np.mean(self.bs.AbsB()))
+
+    @derivative_dec
+    def dJ(self):
+        self.bs.set_points(self.points); B = self.bs.B()
+        return self.bs.B_vjp(B / np.linalg.norm(B, axis=1)[:, None] / len(B))
+
+    return_fn_map = {'J': J, 'dJ': dJ}
+
+
+def reach(base):
+    """Outermost and highest point of the coil centre lines, per metre of major radius."""
+    return float(max(np.hypot(*c.gamma()[:, :2].T).max() for c in base)), float(max(np.abs(c.gamma()[:, 2]).max() for c in base))
+
+
 def save(path, shape, base, current):
     """Coil set in a few kilobytes: the Fourier shape of each different coil and its current."""
     json.dump(dict(shape=shape, order=base[0].order, curves=[[round(float(v), 7) for v in c.x] for c in base], currents=[float(c.get_value()) for c in current]), open(path, 'w'))
@@ -67,12 +119,15 @@ def load_any(path, wind=0.03):
     return load(path)
 
 
-def design(shape='QA', ncoils=4, gap=0.2, length=5.0, spacing=0.08, bend=6.0, order=6, iters=400, start_radius=None, seed=0, energy=0.0, force=0.0, start=None, wind=0.03, steps=(1, 10, 100), fix_currents=None):
+def design(shape='QA', ncoils=4, gap=0.2, length=5.0, spacing=0.08, bend=6.0, order=6, iters=400, start_radius=None, seed=0, energy=0.0, force=0.0, start=None, wind=0.03, steps=(1, 10, 100), fix_currents=None, rmax=None, hold_field=0, hold_weight=1e2):
     """gap: least distance from coil centre to plasma. length: most length per coil. bend: sharpest curvature.
     energy, force: weights on stored energy and on magnet force, relative to the starting set's values (computed on every 2nd point for speed; reported values use all points).
     start: a saved set (see save) to begin from instead of round coils. wind: conductor radius per metre.
     fix_currents: keep every current as it is (default: whenever energy or force is weighted). Otherwise the
-    optimiser lowers the energy simply by weakening the whole field, which helps nothing."""
+    optimiser lowers the energy simply by weakening the whole field, which helps nothing.
+    hold_field: do not let the average field on the plasma fall below this share of its starting value (1: not at all; 0: off;
+    needs fixed currents), pressed with weight hold_weight.
+    rmax: farthest any coil centre may swing from the machine's axis, per metre of major radius (None: no limit)."""
     if start:
         shape, s, base, current, coils = load_set(start, wind); ncoils = len(base); current[0].fix_all()
     else:
@@ -91,6 +146,10 @@ def design(shape='QA', ncoils=4, gap=0.2, length=5.0, spacing=0.08, bend=6.0, or
     cc = CurveCurveDistance(curves, spacing, num_basecurves=ncoils); cs = CurveSurfaceDistance(curves, s, gap)
     limits = 1e-1 * sum(QuadraticPenalty(l, length, 'max') for l in lens) + 1e2 * cc + 1e2 * cs \
         + 1e-4 * sum(LpCurveCurvature(c, 2, bend) for c in base) + 1e-4 * sum(QuadraticPenalty(MeanSquaredCurvature(c), bend, 'max') for c in base)
+    if hold_field:
+        Bm = MeanField(bs, s); B0 = float(hold_field) * Bm.J(); limits = limits + hold_weight * QuadraticPenalty(Bm, B0, 'min') * (1 / B0 ** 2)
+    if rmax:
+        limits = limits + 1e3 * sum(CurveReach(c, rmax) for c in base)
     if energy:
         We = B2Energy(coils, downsample=2); limits = limits + (energy / float(We.J())) * We
     if force:
@@ -102,7 +161,7 @@ def design(shape='QA', ncoils=4, gap=0.2, length=5.0, spacing=0.08, bend=6.0, or
     mean, worst = field_error(s, bs)
     out = dict(shape=shape, coils=ncoils, total_coils=len(coils), gap_wanted=gap, length_wanted=length, energy_weight=energy, force_weight=force, mean_error=mean, max_error=worst, round_error=round_error[0],
                lengths=[float(l.J()) for l in lens], gap=float(cs.shortest_distance()), spacing=float(cc.shortest_distance()), bend=float(max(c.kappa().max() for c in base)),
-               aspect=float(1 / s.minor_radius()), currents=[float(c.get_value()) for c in current])
+               aspect=float(1 / s.minor_radius()), currents=[float(c.get_value()) for c in current], rmax_wanted=rmax, hold_field=hold_field, reach=reach(base)[0], height=reach(base)[1])
     out.update(metrics(s, coils, wind))
     return out, bs, s, base, current
 

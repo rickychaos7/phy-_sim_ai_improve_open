@@ -618,5 +618,176 @@
    "openings": 3.0
   },
   "reach": 1.959
+ },
+ {
+  "id": "QH-5-0.13-3.2-f0.01-w1.75",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1257,
+  "spacing": 0.0641,
+  "length": 3.2,
+  "error": 0.003496604703121294,
+  "worstError": 0.01554347126703858,
+  "lost": 0.013333333333333334,
+  "particles": 300,
+  "peak": [
+   1.0165,
+   0.04701
+  ],
+  "current": 224286,
+  "energy": [
+   289771,
+   592198
+  ],
+  "force": 218092,
+  "reach": 1.75,
+  "energyWeight": 0.0,
+  "forceWeight": 0.01,
+  "reachWanted": 1.75,
+  "frame": {
+   "total": 4.56,
+   "coil": 0.88,
+   "openings": 5.03
+  }
+ },
+ {
+  "id": "QH-5-0.13-3.2-f0.01-w1.6",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1212,
+  "spacing": 0.0506,
+  "length": 3.2,
+  "error": 0.003504615228661575,
+  "worstError": 0.01457500768495403,
+  "lost": 0.0033333333333333335,
+  "particles": 300,
+  "peak": [
+   0.7791,
+   0.05594
+  ],
+  "current": 224303,
+  "energy": [
+   79786,
+   584753
+  ],
+  "force": 201943,
+  "reach": 1.6,
+  "energyWeight": 0.0,
+  "forceWeight": 0.01,
+  "reachWanted": 1.6,
+  "frame": {
+   "total": 2.59,
+   "coil": 0.98,
+   "openings": 2.87
+  }
+ },
+ {
+  "id": "QH-5-0.13-3.2-f0.01-w1.5",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1232,
+  "spacing": 0.0568,
+  "length": 3.21,
+  "error": 0.00492675392910057,
+  "worstError": 0.03179972595325219,
+  "lost": 0.2,
+  "particles": 300,
+  "peak": [
+   0.8707,
+   0.04708
+  ],
+  "current": 224333,
+  "energy": [
+   77131,
+   596243
+  ],
+  "force": 211368,
+  "reach": 1.5,
+  "energyWeight": 0.0,
+  "forceWeight": 0.01,
+  "reachWanted": 1.5,
+  "frame": {
+   "total": 3.99,
+   "coil": 0.58,
+   "openings": 4.25
+  }
+ },
+ {
+  "id": "QH-5-0.13-3.2-f0.01-w1.4",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1155,
+  "spacing": 0.0489,
+  "length": 3.22,
+  "error": 0.0091610808871627,
+  "worstError": 0.1057060354545026,
+  "lost": 0.30333333333333334,
+  "particles": 300,
+  "peak": [
+   1.1919,
+   0.04687
+  ],
+  "current": 225138,
+  "energy": [
+   -204088,
+   606808
+  ],
+  "force": 181949,
+  "reach": 1.408,
+  "energyWeight": 0.0,
+  "forceWeight": 0.01,
+  "reachWanted": 1.4
+ },
+ {
+  "id": "QH-5-0.13-3.2-f0.01-w1.7h0.9",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1253,
+  "spacing": 0.0531,
+  "length": 3.22,
+  "error": 0.011706205707082442,
+  "worstError": 0.032301729918045335,
+  "lost": 0.2866666666666667,
+  "particles": 300,
+  "peak": [
+   0.7662,
+   0.0488
+  ],
+  "current": 221132,
+  "energy": [
+   222677,
+   552483
+  ],
+  "force": 181474,
+  "reach": 1.7,
+  "energyWeight": 0.0,
+  "forceWeight": 0.01,
+  "reachWanted": 1.7
+ },
+ {
+  "id": "QH-5-0.13-3.2-f0.01-w1.6h0.9",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1241,
+  "spacing": 0.052,
+  "length": 3.21,
+  "error": 0.011745827366119824,
+  "worstError": 0.03520573615131934,
+  "lost": 0.31,
+  "particles": 300,
+  "peak": [
+   0.2345,
+   0.07447
+  ],
+  "current": 221129,
+  "energy": [
+   75353,
+   568639
+  ],
+  "force": 184342,
+  "reach": 1.6,
+  "energyWeight": 0.0,
+  "forceWeight": 0.01,
+  "reachWanted": 1.6
  }
 ]

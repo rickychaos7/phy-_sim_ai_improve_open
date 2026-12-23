@@ -30,3 +30,11 @@ test('width includes how far the magnets swing out', () => {
   for (const c of coils) for (let i = 0; i < c.length; i += 3) far = Math.max(far, Math.hypot(c[i], c[i + 1]));
   assert.ok(r.width >= 2 * far * best.design.R);
 });
+test('every magnet set lists how far its coils swing out, matching its saved coil shapes', () => {
+  const coils = read('shapes.json').coils;
+  for (const m of sets) {
+    if (!coils[m.id]) continue; let far = 0;
+    for (const c of coils[m.id]) for (let i = 0; i < c.length; i += 3) far = Math.max(far, Math.hypot(c[i], c[i + 1]));
+    assert.ok(m.reach >= far - 0.002 && m.reach <= far + 0.02, `${m.id}: reach ${m.reach} vs coil points ${far}`);
+  }
+});

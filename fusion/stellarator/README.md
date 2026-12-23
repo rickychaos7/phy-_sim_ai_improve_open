@@ -71,6 +71,29 @@ Coil sets are saved compactly in `coilsets/` (`coils.save`, a few kB each; `fram
 
 **What limited it was steel.** Before we counted the steel that holds the magnets together, the same search claimed 96% at 28 m. The virial theorem gives the least steel possible (stored energy / stress); we assume real structures need twice that. If they need half as much again, the 40 m design falls to about 16%. So the most useful next step is a real stress calculation, or a coil shape that stores less energy.
 
+### Magnets that swing out less: tried, and it made things worse (Dec 22, 2026)
+
+The best magnets swing out to almost twice the ring radius (reach 1.96 R), while the plasma ends at 1.125 R. That wasted room sets the plant's width, so `coils.py` gained a limit on how far any coil may reach from the machine's axis (`rmax`, a new SIMSOPT objective `CurveReach`), and optionally a floor on the field strength in the plasma (`hold_field`, objective `MeanField`). Both gradients are checked against finite differences, and the reach penalty against a hand-worked round coil (`test_coils.py`). We re-shaped the published lower-force set QH-5-0.13-3.2-f0.01 with each limit, keeping its force target and all other limits.
+
+| Magnets | Reach | Field error | Field per amp | Peak field at magnet, per plasma tesla | Total steel | Fast helium lost | Chance at true width 45 / 50 / 55 / 60 m (1.5 times the steel) |
+|---|---|---|---|---|---|---|---|
+| -f0.01 (published) | 1.96 | 0.28% | 100% | 2.06 | 2.93 | 0 of 300 | 78 / 91 / 96 / 95% (22 / 65 / 48 / 53%) |
+| -f0.01-w1.75 | 1.75 | 0.35% | 78% | 2.58 | 4.56 | 4 of 300 | 37 / 57 / 69 / 84% (6 / 10 / 19 / 31%) |
+| -f0.01-w1.6 | 1.60 | 0.35% | 78% | 2.64 | 2.59 | 1 of 300 | 0 / 23 / 38 / 54% (0 / 1 / 5 / 9%) |
+| -f0.01-w1.5 | 1.50 | 0.49% | 78% | | 3.99 | 60 of 300 | fails: loses fast helium |
+| -f0.01-w1.4 | 1.41 | 0.92% | 78% | | | 91 of 300 | fails |
+| -f0.01-w1.7h0.9 (field held at 90%) | 1.70 | 1.17% | 79% | | | 86 of 300 | fails |
+| -f0.01-w1.6h0.9 | 1.60 | 1.17% | 79% | | | 93 of 300 | fails |
+
+(A limit of 1.3 made the optimiser collapse the coils onto the plasma; it was not kept. Holding the field at 100% gave an 18% field error.)
+
+What we learned:
+- **Pulling the coils in weakens the field they make.** With the currents fixed, every reach limit cut the field in the plasma by about 22%. The plant then needs more current per tesla, so the field at the magnets rises by 25 to 28% and the stored energy by 15 to 28%. That costs more than the narrower ring saves: at every width the chance of working fell.
+- **Forcing the field to stay strong ruins its shape.** Holding it at 90% or 100% gave field errors of 1.2% to 18%, and then about 30% of fast helium escapes.
+- **Fast helium sets a sharp edge.** Field errors up to 0.35% kept it (0 to 4 of 300 lost); 0.49% lost 20%.
+
+So, for this plasma shape and five coils per section, re-shaping the coils to swing out less is a **dead end**. The wide swing is how these coils make a strong, accurate field with little force. A narrower plant needs a different plasma shape or more coils per section (focus step 3), not tighter limits on these coils. Checked only within SIMSOPT (fields, forces, particle orbits) and our own steel and plant models; no whole-plant second code.
+
 ## What is not tested
 
 - Whether the plasma stays stable and keeps its shape at full pressure. The fields are vacuum fields; the 4% pressure limit is assumed.
@@ -81,6 +104,6 @@ Coil sets are saved compactly in `coilsets/` (`coils.save`, a few kB each; `fram
 
 ## Files
 
-- `coils.py`, `scan.py` design magnets; `tradeoff.py` re-shapes a set for less energy or force; `add.py` puts new sets into `magnets.json`; `search.js` finds the best chance per width (`node fusion/stellarator/search.js id 30,40 300 1.5`); `alphas.py`, `test_all.py` follow fast helium; `peak.py` finds the field at the magnets; `energy.py` the stored energy; `frame.py` the steel; `collect.py` gathers it into `magnets.json` and `shapes.json`. Set `SIMSOPT_FILES` to SIMSOPT's `tests/test_files` folder (and `COILSETS` for `energy.py`). `collect.py` still has paths from the first machine; the first 17 sets were not saved.
+- `coils.py`, `scan.py` design magnets (`rmax` limits how far coils swing out, `hold_field` keeps the plasma field strong; `test_coils.py` checks both); `tradeoff.py` re-shapes a set for less energy or force; `add.py` puts new sets into `magnets.json`; `search.js` finds the best chance per width (`node fusion/stellarator/search.js id 30,40 300 1.5`); `alphas.py`, `test_all.py` follow fast helium; `peak.py` finds the field at the magnets; `energy.py` the stored energy; `frame.py` the steel; `collect.py` gathers it into `magnets.json` and `shapes.json`. Set `SIMSOPT_FILES` to SIMSOPT's `tests/test_files` folder (and `COILSETS` for `energy.py`). `collect.py` still has paths from the first machine; the first 17 sets were not saved.
 - `cad.py` saves the best design as STEP files for Onshape or SolidWorks (needs cadquery).
 - `plant.js` is the whole-plant estimate. On PROCESS's own stellarator example it gives 2,768 MW of fusion (PROCESS: 2,973), 2.95 s confinement (3.04) and 4.08% pressure (4.00).

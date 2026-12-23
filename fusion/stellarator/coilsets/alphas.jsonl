@@ -6,3 +6,9 @@
 {"id":"QH-5-0.13-3.2-e0.03","lost": 0.0033333333333333335, "error_bar": 0.003327773140415986, "particles": 300, "seconds": 0.01, "field_fit_error": 1.69612894832118e-05}
 {"id":"QH-5-0.13-3.2-f0.01","lost":0.0,"particles":200,"seconds":0.03}
 {"id":"QH-5-0.13-3.2-r","lost":0.0,"particles":200,"seconds":0.03}
+{"id": "QH-5-0.13-3.2-f0.01-w1.6", "lost": 0.0033333333333333335, "error_bar": 0.003327773140415986, "particles": 300, "seconds": 0.01, "field_fit_error": 1.4740449088391647e-05}
+{"id": "QH-5-0.13-3.2-f0.01-w1.5", "lost": 0.2, "error_bar": 0.023094010767585032, "particles": 300, "seconds": 0.01, "field_fit_error": 1.7216731516273692e-05}
+{"id": "QH-5-0.13-3.2-f0.01-w1.75", "lost": 0.013333333333333334, "error_bar": 0.006622073078111707, "particles": 300, "seconds": 0.01, "field_fit_error": 1.6016875621321825e-05}
+{"id": "QH-5-0.13-3.2-f0.01-w1.4", "lost": 0.30333333333333334, "error_bar": 0.02654067458463344, "particles": 300, "seconds": 0.01, "field_fit_error": 4.548928005115178e-05}
+{"id": "QH-5-0.13-3.2-f0.01-w1.7h0.9", "lost": 0.2866666666666667, "error_bar": 0.02610803764417444, "particles": 300, "seconds": 0.01, "field_fit_error": 1.4316137037633275e-05}
+{"id": "QH-5-0.13-3.2-f0.01-w1.6h0.9", "lost": 0.31, "error_bar": 0.026702059845637376, "particles": 300, "seconds": 0.01, "field_fit_error": 1.3006006167292414e-05}
