@@ -23,7 +23,7 @@ def fit(p, n=48):                       # smooth: the stored points are rounded 
     c = np.fft.rfft(p, axis=0) / len(p); k = np.arange(len(c)); w = np.where((k == 0) | (2 * k == len(p)), 1, 2)[:, None]
     at = lambda t: (np.exp(2j * np.pi * np.outer(t, k)) @ (c * w)).real
     q = at(np.arange(2049) / 2048); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; return at(np.interp(np.arange(n) / n * s[-1], s, np.arange(2049) / 2048))
-ring = cq.Assembly(name='Magnet_ring'); per, nfp = {'QA': (len(coils) // 4, 2), 'QH': (len(coils) // 8, 4)}[m['shape']]; parts = []
+ring = cq.Assembly(name='Magnet_ring'); per, nfp = {'QA': (len(coils) // 4, 2), 'QH': (len(coils) // 8, 4), 'QH5': (len(coils) // 8, 4)}[m['shape']]; parts = []
 for i in range(per):
     q = fit(coils[i]); L = np.linalg.norm(np.roll(q, -1, 0) - q, axis=1).sum()
     for turn in range(0, 48, 5):        # move the joins until the halves merge into one sound solid

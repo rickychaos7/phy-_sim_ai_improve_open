@@ -29,3 +29,19 @@ bs = BiotSavart(coils); M = MeanField(bs, s); x0 = M.x.copy(); h = np.random.def
 M.x = x0 + 1e-6 * h; a = M.J(); M.x = x0 - 1e-6 * h; b = M.J(); M.x = x0
 assert abs((a - b) / 2e-6 / g - 1) < 1e-4, ((a - b) / 2e-6, g)
 print('field-strength checks pass')
+
+# Full-pressure target: the plasma's own field through the boundary from SIMSOPT's virtual casing (coils.target)
+# matches the independent BNORM code's file shipped with SIMSOPT, once both use the VMEC size and current.
+# BNORM gives B.n / curpol as sin(m theta + n nfp phi) modes, curpol = (2 pi / nfp) * edge B_v.
+from coils import target, surface, FILES, FULL_PRESSURE, TOTAL
+from simsopt.mhd import Vmec
+from simsopt.geo import SurfaceRZFourier
+w = Vmec(f'{FILES}/{FULL_PRESSURE["QH5"]}').wout; R0 = SurfaceRZFourier.from_wout(f'{FILES}/{FULL_PRESSURE["QH5"]}').get_rc(0, 0)
+t = target('QH5') / (TOTAL / (Vmec(f'{FILES}/{FULL_PRESSURE["QH5"]}').external_current() / R0))  # back to tesla at VMEC size
+d = np.loadtxt(f'{FILES}/bnorm.20220102-01-053-003_QH_nfp4_aspect6p5_beta0p05_iteratedWithSfincs'); s5 = surface('QH5')
+P, TH = np.meshgrid(s5.quadpoints_phi * 2 * np.pi, s5.quadpoints_theta * 2 * np.pi, indexing='ij')
+curpol = 2 * np.pi / w.nfp * (1.5 * w.bsubvmnc[0][-1] - 0.5 * w.bsubvmnc[0][-2])
+bnorm = curpol * sum(c * np.sin(m * TH + n * w.nfp * P) for m, n, c in d)
+rel = np.sqrt(((t - bnorm) ** 2).mean() / (bnorm ** 2).mean())
+assert rel < 0.03, rel
+print('full-pressure target matches BNORM within %.1f%% (rms)' % (100 * rel))

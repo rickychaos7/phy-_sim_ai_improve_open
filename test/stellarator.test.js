@@ -38,3 +38,13 @@ test('every magnet set lists how far its coils swing out, matching its saved coi
     assert.ok(m.reach >= far - 0.002 && m.reach <= far + 0.02, `${m.id}: reach ${m.reach} vs coil points ${far}`);
   }
 });
+test('the full-pressure plasma shape (QH5) has its own size and twist, and still faces the 4% pressure limit', async () => {
+  const { SHAPE, SLIMITS } = await import('../fusion/stellarator/plant.js');
+  const full = sets.filter(m => m.shape === 'QH5');
+  assert.ok(full.length > 0 && SHAPE.QH5, 'full-pressure sets are listed with a shape');
+  assert.ok(full.every(m => m.lost >= 0 && m.lost <= 1 && m.particles > 0), 'fast-helium loss measured for each');
+  assert.equal(SLIMITS.beta, 4);
+  const d = { R: 14, B: 5, n: 1.5, T: 8, breed: 0.4, be: 0.03, shield: 0.4 }, m = full[0];
+  near(analyse(d, m).a, 14 / 6.55, 1e-9, 'minor radius');
+  assert.ok(analyse(d, m).volume > analyse(d, { ...m, shape: 'QH' }).volume, 'fatter plasma than QH at the same ring size');
+});

@@ -94,9 +94,32 @@ What we learned:
 
 So, for this plasma shape and five coils per section, re-shaping the coils to swing out less is a **dead end**. The wide swing is how these coils make a strong, accurate field with little force. A narrower plant needs a different plasma shape or more coils per section (focus step 3), not tighter limits on these coils. Checked only within SIMSOPT (fields, forces, particle orbits) and our own steel and plant models; no whole-plant second code.
 
+### A plasma shape made for full pressure, with 5 and 6 coils per section (Dec 23, 2026)
+
+Every set above was designed for plasmas computed without pressure, while the plant runs them at 4%. So we tried a published shape that was computed *at* full pressure: the four-fold quasi-helical plasma of [Landreman, Buller and Drevlak (2022)](https://arxiv.org/abs/2205.02914) ("QH5": 5% average pressure, its own bootstrap current included, aspect 6.5, so fatter than QH's 8). A plasma at pressure carries currents that make their own field, so the coils must cancel that field through the boundary instead of making none. `coils.py` now does this (`target()`): SIMSOPT's virtual-casing calculation finds the plasma's field, and the coils are scored on what is left. **Check:** that field matches the file from the independent BNORM code within 1.2% (rms), same shape (correlation 0.9999) and same size within 0.3% (`test_coils.py`).
+
+The magnets were designed from round coils (`scan.py`, same gap 0.13 R and spacing as QH) with 4 to 7 coils per section, and the best two re-shaped for less force (`-f0.01`, as for QH). Fast helium can no longer be followed in the coils' field alone, because at full pressure the plasma's own field matters, so `alphas_eq.py` follows it in the VMEC equilibrium itself (Boozer coordinates). Chance is at true width, 1,000 worlds, best of 3 searches; in brackets, 1.5 times the steel round each coil.
+
+| Magnets | Field error | Reach | Stored energy at 1 m, 1 T | Peak force | Total steel | Fast helium lost | Chance at 45 / 50 / 55 / 60 m (1.5 times the steel) |
+|---|---|---|---|---|---|---|---|
+| QH-5-0.13-3.2-f0.01 (published) | 0.28% | 1.96 | 1.85 MJ | 155 kN/m | 2.93 | 0 of 300 | 76 / 91 / 96 / 94% (41 / 66 / 48 / 48%) |
+| QH5-5-0.13-3.6 | 0.14% | 1.84 | 2.39 MJ | 265 kN/m | 4.15 | 0 of 200* | not run |
+| QH5-6-0.13-3.6 | 0.13% | 1.82 | 2.32 MJ | 216 kN/m | 3.94 | 0 of 200* | 67 / 80 / 91 / 94% (17 / 29 / 49 / 57%) |
+| QH5-5-0.13-3.6-f0.01 | 0.24% | 1.92 | 2.18 MJ | 167 kN/m | 4.24 | 0 of 200* | 55 / 71 / 86 / 90% (9 / 18 / 36 / 45%) |
+| **QH5-6-0.13-3.6-f0.01** | 0.27% | 1.80 | 2.11 MJ | 164 kN/m | 3.11 | 0 of 200* | 76 / 85 / 95 / 95% (19 / 43 / 54 / 49%) |
+
+\* In the full-pressure equilibrium over 0.01 s, without collisions; the paper reports about 2% or less with collisions over the full slowing-down time. To check that losses are caught at all, helium started near the edge (s = 0.9) lost 20 of 50 in 0.002 s. The 4% pressure limit was kept, although this plasma was computed at 5%: whether it is stable there has not been checked (the paper says so too).
+
+What we learned:
+- **The full-pressure plasma is about as good, not better, in our plant model.** Its plasma is 50% bigger for the same ring, and its magnets store about 25% less energy per cubic metre of plasma and swing out less (1.80 R instead of 1.96 R). But the plant comes out at about the same chance per width: better at 55 m, worse at 50 m and with more steel. Differences of a few percent are within the search's scatter.
+- **Six coils per section beat five here**: lower force and field error at the start, and after the force target a third less steel round the ring (3.11 against 4.24).
+- **The gain is realism, not size**: these magnets make the field of a plasma that exists at full pressure with its own current, where the older sets were designed for a plasma without pressure. The published champion is unchanged.
+
+Checked inside SIMSOPT (fields, forces, virtual casing against BNORM, orbits in the equilibrium) and our own steel and plant models; no whole-plant second code.
+
 ## What is not tested
 
-- Whether the plasma stays stable and keeps its shape at full pressure. The fields are vacuum fields; the 4% pressure limit is assumed.
+- Whether the plasma stays stable and keeps its shape at full pressure. The QH5 sets match a plasma computed at 5% pressure, but its stability is unchecked; the other sets use vacuum fields. The 4% pressure limit is assumed for all.
 - Turbulence. Confinement uses the ISS04 fit to past stellarators.
 - Buckling, gravity, cooling shrinkage, welds and fatigue in the steel, and how far the whole ring moves.
 - Magnet placement errors, the exhaust, and openings for pipes and maintenance.
@@ -104,6 +127,6 @@ So, for this plasma shape and five coils per section, re-shaping the coils to sw
 
 ## Files
 
-- `coils.py`, `scan.py` design magnets (`rmax` limits how far coils swing out, `hold_field` keeps the plasma field strong; `test_coils.py` checks both); `tradeoff.py` re-shapes a set for less energy or force; `add.py` puts new sets into `magnets.json`; `search.js` finds the best chance per width (`node fusion/stellarator/search.js id 30,40 300 1.5`); `alphas.py`, `test_all.py` follow fast helium; `peak.py` finds the field at the magnets; `energy.py` the stored energy; `frame.py` the steel; `collect.py` gathers it into `magnets.json` and `shapes.json`. Set `SIMSOPT_FILES` to SIMSOPT's `tests/test_files` folder (and `COILSETS` for `energy.py`). `collect.py` still has paths from the first machine; the first 17 sets were not saved.
+- `coils.py`, `scan.py` design magnets (`rmax` limits how far coils swing out, `hold_field` keeps the plasma field strong; `test_coils.py` checks both); `tradeoff.py` re-shapes a set for less energy or force; `add.py` puts new sets into `magnets.json`; `search.js` finds the best chance per width (`node fusion/stellarator/search.js id 30,40 300 1.5`); `alphas.py`, `test_all.py` follow fast helium in the coils' field, `alphas_eq.py` in a full-pressure equilibrium; `peak.py` finds the field at the magnets; `energy.py` the stored energy; `frame.py` the steel; `collect.py` gathers it into `magnets.json` and `shapes.json`. Set `SIMSOPT_FILES` to SIMSOPT's `tests/test_files` folder (and `COILSETS` for `energy.py`). Full-pressure shapes (`coils.FULL_PRESSURE`) also need the `virtual_casing` package, and `alphas_eq.py` needs `booz_xform`. `collect.py` still has paths from the first machine; the first 17 sets were not saved.
 - `cad.py` saves the best design as STEP files for Onshape or SolidWorks (needs cadquery).
 - `plant.js` is the whole-plant estimate. On PROCESS's own stellarator example it gives 2,768 MW of fusion (PROCESS: 2,973), 2.95 s confinement (3.04) and 4.08% pressure (4.00).

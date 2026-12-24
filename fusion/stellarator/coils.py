@@ -20,18 +20,45 @@ from simsopt.objectives import SquaredFlux, QuadraticPenalty
 
 FILES = os.environ.get('SIMSOPT_FILES', '/home/claude/simsopt-src/tests/test_files')
 SHAPES = {'QA': 'input.LandremanPaul2021_QA', 'QH': 'input.LandremanPaul2021_QH_reactorScale_lowres'}
+# Plasmas at full pressure: the shape is a VMEC equilibrium that carries its own currents, so the magnets must
+# cancel the plasma's own field through the boundary instead of making zero field through it.
+# QH5: four-fold quasi-helical plasma at 5% average pressure, aspect 6.5, with its self-consistent bootstrap
+# current (Landreman, Buller and Drevlak, Phys. Plasmas 29, 082501 (2022), arXiv 2205.02914).
+FULL_PRESSURE = {'QH5': 'wout_20220102-01-053-003_QH_nfp4_aspect6p5_beta0p05_iteratedWithSfincs_reference.nc'}
+TOTAL = 4e6  # sum of all coil currents for full-pressure shapes, in A at 1 m (sets the field scale, about 0.64 T)
 
 
 def surface(shape, nphi=32, ntheta=32, range='half period'):
-    s = SurfaceRZFourier.from_vmec_input(f'{FILES}/{SHAPES[shape]}', range=range, nphi=nphi, ntheta=ntheta)
+    if shape in FULL_PRESSURE:
+        s = SurfaceRZFourier.from_wout(f'{FILES}/{FULL_PRESSURE[shape]}', range=range, nphi=nphi, ntheta=ntheta)
+    else:
+        s = SurfaceRZFourier.from_vmec_input(f'{FILES}/{SHAPES[shape]}', range=range, nphi=nphi, ntheta=ntheta)
     s.x = s.x / s.get_rc(0, 0)  # major radius 1
     return s
 
 
-def field_error(s, bs):
-    """Average and worst |B.n|/|B| on the plasma surface: 0 means the magnets make exactly the wanted shape."""
+_TARGETS = {}
+
+
+def target(shape, nphi=32, ntheta=32):
+    """Field through the plasma boundary that the magnets must supply (T, at 1 m and TOTAL amps), on surface()'s
+    half-period grid. Zero for vacuum shapes. For full-pressure shapes it cancels the plasma's own field, found with
+    SIMSOPT's virtual-casing calculation (needs the virtual_casing package) and rescaled from the VMEC size."""
+    if shape not in FULL_PRESSURE: return None
+    if (shape, nphi, ntheta) not in _TARGETS:
+        from simsopt.mhd import VirtualCasing, Vmec
+        f = f'{FILES}/{FULL_PRESSURE[shape]}'; v = Vmec(f)
+        vc = VirtualCasing.from_vmec(f, src_nphi=80, trgt_nphi=nphi, trgt_ntheta=ntheta)
+        R0 = SurfaceRZFourier.from_wout(f).get_rc(0, 0)  # amps scale with size at fixed field
+        _TARGETS[(shape, nphi, ntheta)] = np.array(vc.B_external_normal) * TOTAL / (v.external_current() / R0)
+    return _TARGETS[(shape, nphi, ntheta)]
+
+
+def field_error(s, bs, shape=None):
+    """Average and worst |B.n - wanted|/|B| on the plasma surface: 0 means the magnets make exactly the wanted shape."""
     bs.set_points(s.gamma().reshape((-1, 3))); B = bs.B().reshape(s.gamma().shape)
-    e = np.abs(np.sum(B * s.unitnormal(), axis=2)) / np.linalg.norm(B, axis=2)
+    t = target(shape, *s.gamma().shape[:2]) if shape in FULL_PRESSURE else 0
+    e = np.abs(np.sum(B * s.unitnormal(), axis=2) - t) / np.linalg.norm(B, axis=2)
     return float(e.mean()), float(e.max())
 
 
@@ -133,16 +160,20 @@ def design(shape='QA', ncoils=4, gap=0.2, length=5.0, spacing=0.08, bend=6.0, or
     else:
         s = surface(shape); a = s.minor_radius()
         base = create_equally_spaced_curves(ncoils, s.nfp, stellsym=True, R0=1.0, R1=start_radius or a + gap + 0.12, order=order, numquadpoints=120)
-        current = [Current(1.0) * 1e5 for _ in range(ncoils)]; current[0].fix_all()
+        if shape in FULL_PRESSURE:  # total fixed, so the field matches the plasma's own field in size
+            current = [Current(1.0) * (TOTAL / (2 * s.nfp * ncoils)) for _ in range(ncoils - 1)]
+            total = Current(TOTAL / (2 * s.nfp)); total.fix_all(); current.append(total - sum(current))
+        else:
+            current = [Current(1.0) * 1e5 for _ in range(ncoils)]; current[0].fix_all()
         if seed:
             rng = np.random.default_rng(seed)
             for c in base: c.x = c.x + 0.01 * rng.normal(size=c.x.shape)
         coils = coils_via_symmetries(base, current, s.nfp, True, [regularization_circ(wind)] * ncoils)
-    if fix_currents if fix_currents is not None else (energy or force):
+    if fix_currents if fix_currents is not None else (energy or force or (start and shape in FULL_PRESSURE)):
         for c in current: c.fix_all()
     bs = BiotSavart(coils); curves = [c.curve for c in coils]
-    bs.set_points(s.gamma().reshape((-1, 3))); round_error = field_error(s, bs)
-    flux = SquaredFlux(s, bs, definition='normalized'); lens = [CurveLength(c) for c in base]
+    bs.set_points(s.gamma().reshape((-1, 3))); round_error = field_error(s, bs, shape)
+    flux = SquaredFlux(s, bs, target=target(shape), definition='normalized'); lens = [CurveLength(c) for c in base]
     cc = CurveCurveDistance(curves, spacing, num_basecurves=ncoils); cs = CurveSurfaceDistance(curves, s, gap)
     limits = 1e-1 * sum(QuadraticPenalty(l, length, 'max') for l in lens) + 1e2 * cc + 1e2 * cs \
         + 1e-4 * sum(LpCurveCurvature(c, 2, bend) for c in base) + 1e-4 * sum(QuadraticPenalty(MeanSquaredCurvature(c), bend, 'max') for c in base)
@@ -158,7 +189,7 @@ def design(shape='QA', ncoils=4, gap=0.2, length=5.0, spacing=0.08, bend=6.0, or
         J = weight * flux + limits
         def f(x): J.x = x; return J.J(), J.dJ()
         r = minimize(f, J.x, jac=True, method='L-BFGS-B', options={'maxiter': iters, 'maxcor': 200}, tol=1e-14); J.x = r.x
-    mean, worst = field_error(s, bs)
+    mean, worst = field_error(s, bs, shape)
     out = dict(shape=shape, coils=ncoils, total_coils=len(coils), gap_wanted=gap, length_wanted=length, energy_weight=energy, force_weight=force, mean_error=mean, max_error=worst, round_error=round_error[0],
                lengths=[float(l.J()) for l in lens], gap=float(cs.shortest_distance()), spacing=float(cc.shortest_distance()), bend=float(max(c.kappa().max() for c in base)),
                aspect=float(1 / s.minor_radius()), currents=[float(c.get_value()) for c in current], rmax_wanted=rmax, hold_field=hold_field, reach=reach(base)[0], height=reach(base)[1])

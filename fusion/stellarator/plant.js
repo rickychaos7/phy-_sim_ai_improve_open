@@ -6,6 +6,10 @@ import { ASSUME, LIMITS, overPlasma, breeding, magnetFlux, plantUse } from '../t
 
 export const SHAPE = { // from the target plasmas of Landreman and Paul; twist is field-line turns per lap
   QA: { aspect: 5.94, twist: 0.42, kappa: 1 }, QH: { aspect: 8.02, twist: 1.24, kappa: 1 },
+  // QH5: the four-fold plasma of Landreman, Buller and Drevlak (2022), shaped at 5% pressure with its own bootstrap
+  // current. Aspect measured the same way as the others (coils.py); twist at two thirds of the radius from its VMEC file.
+  // The 4% pressure limit below still applies to it: its stability at full pressure has not been checked.
+  QH5: { aspect: 6.55, twist: 1.11, kappa: 1 },
 };
 export const DESIGN = {
   R: { min: 3, max: 25, unit: 'm', about: 'major radius' }, B: { min: 2, max: 12, unit: 'T', about: 'field in the plasma' },

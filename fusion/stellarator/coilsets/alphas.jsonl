@@ -12,3 +12,4 @@
 {"id": "QH-5-0.13-3.2-f0.01-w1.4", "lost": 0.30333333333333334, "error_bar": 0.02654067458463344, "particles": 300, "seconds": 0.01, "field_fit_error": 4.548928005115178e-05}
 {"id": "QH-5-0.13-3.2-f0.01-w1.7h0.9", "lost": 0.2866666666666667, "error_bar": 0.02610803764417444, "particles": 300, "seconds": 0.01, "field_fit_error": 1.4316137037633275e-05}
 {"id": "QH-5-0.13-3.2-f0.01-w1.6h0.9", "lost": 0.31, "error_bar": 0.026702059845637376, "particles": 300, "seconds": 0.01, "field_fit_error": 1.3006006167292414e-05}
+{"id": "QH5-equilibrium", "lost": 0.0, "error_bar": 0.005, "particles": 200, "seconds": 0.01, "minor": 1.7048676920726702, "field": 5.864708564043583, "beta": 0.05082659092952241}
