@@ -1,9 +1,10 @@
 {
   "name": "reality-engine",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Self-improving physics and compact fusion reactor design, tested against reality",
   "scripts": {
     "score": "node cli.js score",
+    "physics": "node cli.js physics",
     "improve": "node cli.js improve",
     "test": "node --test",
     "play": "node web/serve.js",

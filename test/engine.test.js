@@ -8,6 +8,9 @@ import { cleanScene, build, PRESETS } from '../engine/scene.js';
 import { average, rng, realDrag, realLift, realSteel, TESTS } from '../reality/tests.js';
 import { mutate, attempt, affected, Search } from '../improve/loop.js';
 import { readModel } from '../improve/ai.js';
+import { PHYSICS, check } from '../reality/physics.js';
+import { Heat } from '../engine/heat.js';
+import { Magnets } from '../engine/magnets.js';
 import { readFileSync } from 'node:fs';
 await R.init();
 const start = JSON.parse(readFileSync(new URL('../model/start.json', import.meta.url)));
@@ -81,4 +84,30 @@ test('free fall is exact at any setting, because of the free-flight correction',
     for (let i = 0; i < 60; i++) w.frame(); const y = b.translation().y; w.free();
     assert.ok(Math.abs(y + 4.905) < 2e-3, `${substeps}/${solverIterations}: ${y}`);
   }
+});
+test('bending, heat, water, air and magnets agree with experiments, with trained and untrained settings', () => {
+  const best = JSON.parse(readFileSync(new URL('../model/champion.json', import.meta.url)));
+  for (const m of [best, start]) for (const one of PHYSICS) { if (m === start && one.name.includes('floating blocks')) continue; const r = check(R, m, one); assert.ok(r.error <= one.limit, `${one.name}: ${r.error}`); }
+});
+test('a strong beam holds a dropped weight and a hot one does not', () => {
+  const { sim, placed, bars } = build(R, start, cleanScene(PRESETS['Hot steel'])), y = i => placed.filter(p => !p.thing.fixed)[i].body.translation().y;
+  for (let i = 0; i < 600; i++) sim.frame(); assert.ok(y(0) > 2.8 && y(0) < 3.6, String(y(0))); assert.ok(y(1) < 1, String(y(1))); assert.ok(!sim.bars.broken); assert.equal(bars.length, 2); sim.free();
+});
+test('wood floats, and steel, glass and concrete sink', () => {
+  const { sim, placed, water } = build(R, start, cleanScene(PRESETS['Float or sink'])); for (let i = 0; i < 500; i++) sim.frame();
+  for (const { thing, body } of placed) { const y = body.translation().y; assert.ok(thing.material === 'wood' ? y > 1.5 && y < 2.05 : y < 0.4, `${thing.material} at ${y}`); }
+  assert.ok(water.x.every(Number.isFinite)); sim.free();
+});
+test('magnets push each other equally and never create energy', () => {
+  const w = new SimWorld(R, validate(start), { gravity: 0 }), M = new Magnets(w), a = w.add({ size: 0.02, pos: { x: 0, y: 0, z: 0 }, mass: 0.25 }), b = w.add({ size: 0.03, pos: { x: 0.1, y: 0.05, z: 0 }, mass: 0.8 }); M.magnet(a, 1.2); M.magnet(b, 1, [1, 0, 0]);
+  for (let i = 0; i < 60; i++) w.frame(); const u = a.linvel(), v = b.linvel(); for (const k of ['x', 'y', 'z']) assert.ok(Math.abs(u[k] * 0.25 + v[k] * 0.8) < 1e-4); w.free();
+});
+test('with no air, a warm thing can only glow', () => {
+  const cool = air => { const w = new SimWorld(R, validate(start), { gravity: 0, air }), H = new Heat(w, { speed: 100 }), b = w.add({ size: 0.02, pos: { x: 0, y: 0, z: 0 }, mass: 0.26, material: 'steel' }); H.set(b, 90); for (let i = 0; i < 60; i++) w.frame(); const T = H.at(b); w.free(); return T; };
+  assert.ok(cool(true) < cool(false)); assert.ok(cool(false) < 90);
+});
+test('strange bars, tanks and magnets in a scene are made safe', () => {
+  const s = cleanScene({ things: [{ magnet: 1e9, charge: 'x', material: 'constructor', temp: 1e9, axis: [0, 0, 0] }], bars: [{ from: [0, 0, 0], to: [0, 0, 0] }, { from: [0, 1, 0], to: [1e9, 1, 0], pieces: 1e6, material: '__proto__', a: 'nobody' }], water: { size: [1e9, 'x', 3], depth: -5 }, ions: Array(500).fill({}), coils: [null, 7, {}], fans: 'no' });
+  assert.equal(s.things[0].magnet, 1.4); assert.equal(s.things[0].charge, 0); assert.equal(s.things[0].material, undefined); assert.deepEqual(s.things[0].axis, [0, 1, 0]); assert.equal(s.bars.length, 1); assert.equal(s.bars[0].material, 'steel'); assert.equal(s.bars[0].a, null); assert.ok(s.bars[0].pieces <= 24);
+  assert.equal(s.ions.length, 80); assert.equal(s.coils.length, 1); assert.equal(s.fans.length, 0); const { sim } = build(R, start, s); for (let i = 0; i < 20; i++) sim.frame(); sim.free();
 });

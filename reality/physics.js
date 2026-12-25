@@ -1,0 +1,103 @@
+// Checks for bending, heat, water, moving air and magnets. `measured` checks compare the
+// engine with an experiment somebody did; the others with an exact answer. They are slower
+// than reality/tests.js, so the search does not repeat them. Sources are in PHYSICS.md.
+import { SimWorld, AIR } from '../engine/world.js';
+import { Heat } from '../engine/heat.js';
+import { Water } from '../engine/water.js';
+import { Magnets, MU0 } from '../engine/magnets.js';
+import { MATERIALS } from '../engine/materials.js';
+
+const V = (x, y, z) => ({ x, y, z }), block = (w, x) => w.add({ size: V(0.05, 0.05, 0.05), pos: V(x, 0, 0), fixed: true });
+const run = (w, n) => { for (let i = 0; i < n; i++) w.frame(); };
+const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+
+function ruler(R, m, load) { // how far the tip of a clamped steel ruler drops
+  const w = new SimWorld(R, m), n = 8, L = 0.4, b = w.bars.add({ from: [0, 0, 0], to: [L, 0, 0], width: 0.025, height: 0.0004, material: 'spring', pieces: n, a: { body: block(w, -0.05) }, mass: 0.3032 / 9.81, damping: 0.01 }), B = b.bodies[n - 1];
+  const end = () => { const q = B.rotation(), h = L / n / 2; return [(1 - 2 * (q.y * q.y + q.z * q.z)) * h, 2 * (q.x * q.y + q.w * q.z) * h]; };
+  if (load) w.loads.push(() => w.push(B, [0, -load, 0], [0, 0, -load * end()[0]]));
+  run(w, 240); const y = -(B.translation().y + end()[1]); w.free(); return y;
+}
+function hum(R, m) { // vibrations per second of a clamped steel bar carrying three sensors
+  const w = new SimWorld(R, m, { gravity: 0 }), n = 10, b = w.bars.add({ from: [0, 0, 0], to: [0.5, 0, 0], width: 0.06, height: 0.01, material: 'spring', pieces: n, a: { body: block(w, -0.05) }, damping: 1e-5 }), B = b.bodies[n - 1];
+  w.bars.links.forEach(l => { l.m = { ...l.m, E: 210e9 }; });
+  const s = w.add({ size: 0.01, pos: V(0.49, 0, 0), mass: 0.12, material: 'steel' }), stiff = { ...w.bars.links[0].m, yield: 1e12 };
+  w.bars.link(B, w.bars.local(B, [0.48, 0, 0]), s, [0, 0, 0], [0, 0, 0, 1], { A: 1e-3, Iz: 1e-7, Iy: 1e-7, J: 1e-7, cy: 0.01, cz: 0.01, m: stiff, material: 'spring', damping: 1e-5, bar: b });
+  let last = 0; const up = []; w.loads.push(() => { if (w.time < 0.002) w.push(B, [0, -50, 0]); const y = B.translation().y; if (last < 0 && y >= 0) up.push(w.time - w.world.timestep * y / (y - last)); last = y; });
+  run(w, 180); w.free(); return (up.length - 1) / (up.at(-1) - up[0]);
+}
+function snap(R, m, material, h) { // load on the end of a clamped plank when it first gives way
+  const w = new SimWorld(R, m, { gravity: 0 }), L = 2, n = 11, b = w.bars.add({ from: [0, 0, 0], to: [L, 0, 0], width: 0.2, height: h, material, pieces: n, a: { body: block(w, -0.05) } }), t = MATERIALS[material];
+  const real = (t.yield ? 1.5 * t.yield : t.strength) * 0.2 * h * h / 6 / (L - L / n / 2); let F = 0, at = 0;
+  w.loads.push((_, dt) => { F += real / 4 * dt; w.push(b.bodies[n - 1], [0, -F, 0]); });
+  for (let i = 0; i < 600 && !at; i++) { w.frame(); if (w.bars.broken || w.bars.links.some(l => l.strain > 0)) at = F; }
+  w.free(); return [at, real];
+}
+function glow(R, m, T) { // degrees lost per second by a black ball in a vacuum with walls at 0 °C
+  const w = new SimWorld(R, m, { gravity: 0 }), H = new Heat(w, { room: 0 }), b = w.add({ size: 0.02, pos: V(0, 0, 0), mass: 0.1, material: 'glass' }); H.set(b, T); run(w, 6); const lost = (T - H.at(b)) / 0.1; w.free(); return lost;
+}
+function skid(R, m) {
+  const w = new SimWorld(R, m), H = new Heat(w); w.add({ size: V(100, 1, 100), pos: V(0, -1, 0), fixed: true, material: 'concrete' });
+  w.add({ size: V(0.5, 0.1, 0.5), pos: V(0, 0.1, 0), vel: V(6, 0, 0), mass: 10 }); run(w, 150); const j = H.made; w.free(); return j;
+}
+function rod(R, m) { // heat creeping along a copper bar whose end is suddenly held at 100 °C
+  const w = new SimWorld(R, m, { gravity: 0 }), H = new Heat(w, { speed: 10 }), hot = block(w, -0.05), n = 40, b = w.bars.add({ from: [0, 0, 0], to: [1, 0, 0], width: 0.05, height: 0.05, material: 'copper', pieces: n, a: { body: hot } }); H.set(hot, 100);
+  const s = 300, t = MATERIALS.copper, reach = 2 * Math.sqrt(t.k / (t.density * t.c) * s), out = []; for (let i = 0; i < s * 60 / 10; i++) H.frame(1 / 60);
+  const erfc = x => { let a = 0; const N = 400; for (let i = 0; i < N; i++) a += Math.exp(-((x * (i + 0.5) / N) ** 2)); return 1 - 2 / Math.sqrt(Math.PI) * a * x / N; };
+  for (const i of [2, 6, 10, 14]) out.push([H.at(b.bodies[i]) - 20, 80 * erfc((i + 0.5) / n / reach)]); w.free(); return out;
+}
+function afloat(R, m, density) { // how deep a floating block sits. The water is filled in round it, so the level is known
+  const s = 0.25, w = new SimWorld(R, m), V0 = 8 * s ** 3, real = 2 * s * density / 998, y = 1 - real + s; w.add({ size: V(5, 0.5, 5), pos: V(0, -0.5, 0), fixed: true });
+  const b = w.add({ size: V(s, s, s), pos: V(0, y + 0.03, 0), mass: density * V0 }), W = new Water(w, { box: [-0.6, 0, -0.6, 0.6, 1.4, 0.6], cell: 0.1, fill: [[-0.6, 0, -0.6, 0.6, 1, 0.6]] });
+  W.keep((X, Y, Z) => !(Math.abs(X) < s && Math.abs(Y - y) < s && Math.abs(Z) < s));
+  const h = []; for (let i = 0; i < 360; i++) { w.frame(); if (i >= 180) h.push(b.translation().y); } w.free(); return [1 - (mean(h) - s), real];
+}
+function slosh(R, m) { // seconds for water to rock to and fro in a tank
+  const w = new SimWorld(R, m), L = 1, D = 0.5, c = 0.05, W = new Water(w, { box: [0, 0, 0, L, 0.8, c], cell: c, fill: [[0, 0, 0, L, D, c]] }), flip = []; w.world.gravity = V(1, -9.81, 0); run(w, 20); w.world.gravity = V(0, -9.81, 0);
+  let last = 0; for (let i = 0; i < 420; i++) { w.frame(); let s = 0; for (let k = 0; k < W.n; k++) s += W.x[k * 3]; s = s / W.n - L / 2; if (last < 0 && s >= 0) flip.push(w.time - s / (s - last) / 60); last = s; }
+  const k = Math.PI / L; w.free(); return [(flip.at(-1) - flip[0]) / (flip.length - 1), 2 * Math.PI / Math.sqrt(9.81 * k * Math.tanh(k * D))];
+}
+function dam(R, m) { // speed of the front of a collapsing block of water, over sqrt(g x height)
+  const w = new SimWorld(R, m), c = 0.03, H = 0.3, W = new Water(w, { box: [0, 0, 0, 1.61, 0.6, c], cell: c, fill: [[0, 0, 0, 0.6, H, c]] }), T = Math.sqrt(H / 9.81), at = [];
+  while (w.time < T * 2.4) { w.frame(); const x = []; for (let i = 0; i < W.n; i++) x.push(W.x[i * 3]); x.sort((a, b) => b - a); if (w.time > T && x[4] < 1.55) at.push([w.time, x[4]]); }
+  const a = at[0], b = at.at(-1); w.free(); return (b[1] - a[1]) / (b[0] - a[0]) / Math.sqrt(9.81 * H);
+}
+function edge(R, m) { // drag coefficient of a cube with one edge facing the wind
+  const w = new SimWorld(R, m, { gravity: 0, air: true }), s = 0.1, a = Math.PI / 8, b = w.add({ size: V(s, s, s), pos: V(0, 0, 0), rot: { x: 0, y: Math.sin(a), z: 0, w: Math.cos(a) }, vel: V(20, 0, 0), mass: 10 }); w.frame();
+  const slow = (1 / b.linvel().x - 1 / 20) * 60; w.free(); return slow * 10 / (0.5 * AIR.density * 4 * s * s * Math.SQRT2);
+}
+function pipe(R, m, [ba, grams, moment]) { // steady speed of a magnet falling in a copper pipe
+  const w = new SimWorld(R, m), M = new Magnets(w), a = 0.00635, L = 1.478; M.tube({ pos: [0, 0, 0], radius: 0.00725, wall: 0.0007, length: L, conductivity: 56e6 });
+  const b = w.add({ size: V(0.003, a * ba, 0.003), pos: V(0, L / 2 - a * ba, 0), mass: grams / 1000 }), k = M.magnet(b, 1); k.cylinder = { a, b: a * ba }; k.total = moment;
+  let n = 0; while (b.translation().y > -L / 2 + a * ba && n < 6000) { w.frame(); n++; } w.free(); return (L - 2 * a * ba) / (n / 60);
+}
+function hover(R, m) { // height at which one magnet floats above another, held on a rail
+  const w = new SimWorld(R, m), M = new Magnets(w), r = 0.02, a = w.add({ size: r, pos: V(0, 0, 0), fixed: true }), b = w.add({ size: r, pos: V(0, 0.09, 0), mass: 0.25 }); b.lockRotations(true, true); b.setEnabledTranslations(false, true, false, true); b.setLinearDamping(3);
+  M.magnet(a, 1.2); M.magnet(b, 1.2, [0, -1, 0]); run(w, 600); const y = b.translation().y, k = 1.2 * 4 / 3 * Math.PI * r ** 3 / MU0; w.free(); return [y, (3 * MU0 * k * k / (2 * Math.PI * 0.25 * 9.81)) ** 0.25];
+}
+function bottle(R, m) { // widest angle, in degrees, at which a charged particle still slips out of a magnetic bottle
+  const w = new SimWorld(R, m, { gravity: 0 }), M = new Magnets(w); M.coil({ pos: [0, 1, 0], radius: 1, current: 1e5 }); M.coil({ pos: [0, -1, 0], radius: 1, current: 1e5 });
+  const real = Math.asin(Math.sqrt(M.field([0, 0, 0])[1] / M.field([0, 1, 0])[1])) * 180 / Math.PI; let lo = real * 0.7, hi = real * 1.3;
+  for (let i = 0; i < 6; i++) { const mid = (lo + hi) / 2, p = mid * Math.PI / 180; M.ions = []; const q = M.ion({ pos: [0, 0, 0], vel: [50 * Math.sin(p), 50 * Math.cos(p), 0], charge: 2e4, mass: 1 }); let out = false; for (let k = 0; k < 60 && !out; k++) { M.fly(1 / 480); out = Math.abs(q.x[1]) > 1.05; } out ? lo = mid : hi = mid; }
+  w.free(); return [(lo + hi) / 2, real];
+}
+
+const RULER = [[0, 0.090], [0.098, 0.154], [0.196, 0.200], [0.294, 0.231], [0.392, 0.253], [0.490, 0.270], [0.588, 0.283]];
+const COOLING = [[240, 10.69], [220, 8.81], [200, 7.40], [180, 6.10], [160, 4.89], [140, 3.88], [120, 3.02], [100, 2.30], [80, 1.74]];
+const PIPE = [[1, 12.1, 1.76, 0.0687], [1.5, 17.9, 2.36, 0.1045], [2, 23.8, 3.23, 0.1275], [3, 36.4, 5.00, 0.1825], [4, 48.2, 6.37, 0.2473], [1, 12.9, 1.17, 0.1513]];
+// pairs: [engine, reality]. limit: the error above which the code's own test fails.
+export const PHYSICS = [
+  { topic: 'Bending', name: 'Steel ruler with weights on its tip', unit: 'm of drop', measured: true, limit: 0.05, run: (R, m) => RULER.map(([F, y]) => [ruler(R, m, F), y]) },
+  { topic: 'Bending', name: 'Vibrating steel bar', unit: 'per second', measured: true, limit: 0.08, run: (R, m) => [[hum(R, m), 31.9]] },
+  { topic: 'Bending', name: 'Load that breaks wood and glass, or bends steel for good', unit: 'N', limit: 0.04, run: (R, m) => [['wood', 0.03], ['glass', 0.02], ['steel', 0.02]].map(([k, h]) => snap(R, m, k, h)) },
+  { topic: 'Heat', name: 'Hot thermometer cooling in a vacuum', unit: 'times its speed at 80 °C', measured: true, limit: 0.06, run: (R, m) => { const base = glow(R, m, 80); return COOLING.slice(0, -1).map(([T, v]) => [glow(R, m, T) / base, v / 1.74]); } },
+  { topic: 'Heat', name: 'Heat made by a skidding box', unit: 'J', limit: 0.01, run: (R, m) => [[skid(R, m), 180]] },
+  { topic: 'Heat', name: 'Heat creeping along a copper bar', unit: '°C of warming', limit: 0.08, run: rod },
+  { topic: 'Water', name: 'Collapsing wall of water', unit: 'x √(g x height)', measured: true, limit: 0.25, run: (R, m) => [[dam(R, m), 1.47]] },
+  { topic: 'Water', name: 'How deep floating blocks sit', unit: 'm', limit: 0.08, run: (R, m) => [300, 600, 850].map(d => afloat(R, m, d)) },
+  { topic: 'Water', name: 'Water rocking in a tank', unit: 's', limit: 0.05, run: (R, m) => [slosh(R, m)] },
+  { topic: 'Moving air', name: 'Wind on a cube, edge first', unit: 'drag coefficient', measured: true, limit: 0.1, run: (R, m) => [[edge(R, m), 0.80]] },
+  { topic: 'Magnets', name: 'Magnets falling in a copper pipe', unit: 'm/s', measured: true, limit: 0.08, run: (R, m) => PIPE.map(p => [pipe(R, m, p), p[3]]) },
+  { topic: 'Magnets', name: 'Magnet floating above a magnet', unit: 'm', limit: 0.01, run: (R, m) => [hover(R, m)] },
+  { topic: 'Magnets', name: 'Escape angle of a magnetic bottle', unit: '°', limit: 0.05, run: (R, m) => [bottle(R, m)] },
+];
+export function check(R, model, one) { const pairs = one.run(R, model); return { topic: one.topic, name: one.name, unit: one.unit, measured: !!one.measured, limit: one.limit, pairs, error: mean(pairs.map(([a, b]) => Math.abs(a - b) / Math.abs(b))) }; }

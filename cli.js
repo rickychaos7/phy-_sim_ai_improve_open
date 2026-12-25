@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync, appendFileSync, renameSync } from 'node:fs
 import { randomInt } from 'node:crypto';
 import { validate, cost, LAWS } from './engine/model.js';
 import { average, rng } from './reality/tests.js';
+import { PHYSICS, check } from './reality/physics.js';
 import { Search, attempt, judge } from './improve/loop.js';
 import { prompt, readModel, ask } from './improve/ai.js';
 
@@ -46,6 +47,12 @@ if (cmd === 'score') {
   const r = judge(R, load(args[0]), next, fresh(24));
   console.log(`Before\n${table(r.before)}\n  score ${r.before.score.toFixed(2)}\n\nAfter\n${table(r.after)}\n  score ${r.after.score.toFixed(2)}\n\n${r.ok ? 'ACCEPTED' : 'REJECTED'}: ${r.reason}`);
   process.exit(r.ok ? 0 : 1);
+} else if (cmd === 'physics') {
+  const m = load(CHAMPION), show = v => Math.abs(v) >= 100 ? v.toFixed(0) : v.toPrecision(3); let bad = 0; const all = [];
+  for (const one of PHYSICS) { const t = Date.now(), r = check(R, m, one); all.push(r); if (!(r.error <= r.limit)) bad++; const [a, b] = r.pairs.at(-1);
+    console.log(`${r.error <= r.limit ? '  ok ' : ' FAIL'}  ${r.topic.padEnd(11)} ${r.name.padEnd(58)} ${(r.error * 100).toFixed(1).padStart(5)}% off   ${r.measured ? 'measured' : 'exact   '}   last: ${show(a)} against ${show(b)} ${r.unit}   ${Date.now() - t} ms${args.includes('--all') ? '\n' + r.pairs.map(p => `          ${p.map(show).join('  ')}`).join('\n') : ''}`); }
+  if (args.includes('--save')) writeFileSync(new URL('./reality/results.json', import.meta.url), JSON.stringify(all.map(r => ({ ...r, pairs: r.pairs.map(p => p.map(v => Number(v.toPrecision(4)))), error: Number(r.error.toFixed(4)) })), null, 1) + '\n');
+  process.exit(bad ? 1 : 0);
 } else {
-  console.log('node cli.js score [model.json]\nnode cli.js improve [--minutes 5] [--ai]\nnode cli.js judge current.json proposed.json');
+  console.log('node cli.js score [model.json]\nnode cli.js physics [--all] [--save]\nnode cli.js improve [--minutes 5] [--ai]\nnode cli.js judge current.json proposed.json');
 }
