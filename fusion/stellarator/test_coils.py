@@ -45,3 +45,21 @@ bnorm = curpol * sum(c * np.sin(m * TH + n * w.nfp * P) for m, n, c in d)
 rel = np.sqrt(((t - bnorm) ** 2).mean() / (bnorm ** 2).mean())
 assert rel < 0.03, rel
 print('full-pressure target matches BNORM within %.1f%% (rms)' % (100 * rel))
+
+# Built-wrong magnets (errors.py): the whole-ring field error of perfect coils matches the half-period one, for a
+# vacuum shape and for a full-pressure shape (whose wanted field is rebuilt round the ring by symmetry), and
+# build errors shrink to nothing as sigma does.
+from simsopt.field import BiotSavart as _BS
+from coils import field_error
+from errors import full_error, perturbed
+here = os.path.dirname(os.path.abspath(__file__))
+for name in ['QH-5-0.13-3.2-f0.01', 'QH5-6-0.13-3.6-f0.01']:
+    sh, s, base, cur, coils = load_set(os.path.join(here, 'coilsets', name + '.json'))
+    half, ring = field_error(s, _BS(coils), sh)[0], full_error(sh, _BS(coils))[0]
+    assert abs(ring / half - 1) < 0.02, (name, half, ring)
+    e = [full_error(sh, perturbed(os.path.join(here, 'coilsets', name + '.json'), sg, 0.5, 1)[1])[0] for sg in (1e-7, 1e-3)]
+    assert abs(e[0] / ring - 1) < 1e-3 and e[1] > ring, (name, ring, e)
+    _, _, shift = perturbed(os.path.join(here, 'coilsets', name + '.json'), 2e-3, 0.5, 1)
+    _, _, shift1 = perturbed(os.path.join(here, 'coilsets', name + '.json'), 1e-3, 0.5, 1)
+    assert abs(shift / shift1 - 2) < 1e-6, (shift, shift1)  # same random draw, errors scale with sigma
+print('build-error checks pass')

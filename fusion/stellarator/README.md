@@ -2,6 +2,8 @@
 
 A stellarator shapes its magnets so the field alone holds the plasma. No large current has to be driven through it, so it avoids the tokamak's two worst habits: pulses that end and sudden crashes. We designed 17 magnet sets with [SIMSOPT](https://github.com/hiddenSymmetries/simsopt) for two published plasma shapes (Landreman and Paul, 2022): QA (two-fold) and QH (four-fold).
 
+> **Warning (Dec 24, 2026):** the plasma shapes behind all our magnet sets fail the Mercier stability test at plant pressure (see "Stability at full pressure" below). Every chance of working on this page assumes a stable plasma.
+
 ## Correction: the plants are wider than we said (Dec 21, 2026)
 
 Building the ring in CAD (`cad.py`) showed that our width left out how far the twisted magnets swing outward, to almost twice the ring radius. Every width written before this ("30 m", "34 m", "40 m", "35.7 m") is too small. Chances of working and ring radii are not affected, but a design we called 40 m wide is really about 60 m. At true widths:
@@ -117,16 +119,51 @@ What we learned:
 
 Checked inside SIMSOPT (fields, forces, virtual casing against BNORM, orbits in the equilibrium) and our own steel and plant models; no whole-plant second code.
 
+### Stability at full pressure, and magnets built slightly wrong (Dec 24, 2026)
+
+Focus step 4. Two new tools: `stability.py` (Mercier test with [DESC](https://github.com/PlasmaControl/DESC), a second equilibrium code) and `errors.py` (random build errors on every coil, as in SIMSOPT's stochastic coil example).
+
+**1. The plasma shapes fail the Mercier stability test.** The Mercier test asks whether small "interchange" ripples grow on each magnetic surface; a positive number means stable. It is a necessary test, not a full one (ballooning and global modes are separate).
+
+| Plasma | Pressure | Code | Unstable share of the radius |
+|---|---|---|---|
+| W7-X (published, built to pass) | 4.5% | VMEC's own, and DESC on the same equilibrium | 0% (both) |
+| W7-X boundary re-solved by DESC, no net current | 4% | DESC | 16% (only at the axis and the very edge) |
+| QH5 (full-pressure shape of our second-best magnets) | 5% | VMEC's own, and DESC on the same equilibrium | 95% to 100% (both) |
+| QH (shape of the published champion), solved by DESC with no net current | 2, 3, 4, 5% | DESC | 100% at every pressure |
+| same, at 4% with three pressure shapes (linear, QH5's, W7-X's) | 4% | DESC | 100% for all three |
+
+On the two published equilibria DESC and VMEC agree in sign on every surface and in size within a factor of 2 (`test_stability.py`). The QH result is converged: going from resolution 6 to 8 cut the force error from 0.13% to 0.009% and moved the numbers by about 5%. As a test of the solving step itself, DESC re-solved W7-X's boundary at 4% with its own pressure shape and no net current: stable from s = 0.15 to 0.9, unstable only right at the axis and the very edge, where that run is least accurate (force error 0.29%, because W7-X needs finer resolution than 8). So the method does find a stable plasma when there is one, though it is rough near the axis and edge.
+
+Why: the QH shapes have a magnetic well (good), but their twist hardly changes with radius (almost no magnetic shear), so nothing outweighs the destabilising "geodesic" part, which grows with pressure. The paper that published QH5 says its stability was not checked.
+
+How bad is that? The Large Helical Device ran at about 4% pressure with its edge in the Mercier-unstable range and did not collapse, but confinement got gradually worse as pressure rose ([Watanabe et al., IAEA FEC](https://www-pub.iaea.org/MTCD/Meetings/PDFplus/fusion-20-preprints/EX_3-3.pdf)). Our QH plasmas are unstable across the whole radius, not only the edge, which is worse. **We did not change the plant model** (4% pressure limit kept), because there is no published way to turn "Mercier-unstable" into a pressure limit for this shape. But the stellarator chances in the tables above assume a stable plasma, and for these shapes that is now in doubt. The next magnets should be designed for a plasma that passes this test (W7-X's 5% shape is in SIMSOPT's test files and passes it).
+
+**2. Magnets built slightly wrong.** Each coil gets two smooth random shape errors, one shared by every copy of a coil shape and one of its own, each with standard deviation sigma (per metre of ring radius; SIMSOPT's example uses 0.001) and a correlation length of 0.5. Field error is over the whole ring; fast helium as in `alphas.py` but in the full, non-symmetric field, 200 particles, 0.01 s.
+
+| Magnets | Sigma (mm on a 13.8 m ring) | Field error, perfect | Field error, 3 to 8 builds | Fast helium lost |
+|---|---|---|---|---|
+| QH-5-0.13-3.2-f0.01 (champion) | 0.0005 (7 mm) | 0.27% | 0.28 to 0.29% | 0, 0, 0 of 200 |
+| | 0.001 (14 mm) | | 0.30 to 0.33% | 0, 2, 1 of 200 |
+| | 0.002 (28 mm) | | 0.38 to 0.46% | 6, 7, 8 of 200 |
+| QH-5-0.13-3.2-r (before the force target) | 0.0005 / 0.001 / 0.002 | 0.10% | 0.12-0.13 / 0.16-0.19 / 0.26-0.34% | not run |
+| QH5-6-0.13-3.6-f0.01 | 0.0005 / 0.001 / 0.002 | 0.27% | 0.28-0.29 / 0.31-0.34 / 0.40-0.48% | not run |
+
+Checks: perfect coils give the same field error over the whole ring as over one half-section (within 2%, also for the full-pressure shape whose wanted field is rebuilt round the ring); with the same random draw, coil shifts scale exactly with sigma; and the added field error (in quadrature) doubles when sigma doubles (0.08, 0.16, 0.32% for the champion). With perfect coils the non-symmetric tracer loses 0 of 100, like the symmetric one.
+
+What we learned: errors of about 7 mm barely matter. Around 14 mm the champion starts to lose a little fast helium (up to 1% in 0.01 s), and around 28 mm it loses 3 to 4% in 0.01 s, which would grow over a full slowing-down time. So **the champion needs its coils built and placed to roughly 1 cm or better** on a 13.8 m ring. The lower-force coils are not more sensitive than the old ones: the same errors add about the same field error. Not checked: magnetic islands (which these errors can open), and errors in coil currents.
+
 ## What is not tested
 
-- Whether the plasma stays stable and keeps its shape at full pressure. The QH5 sets match a plasma computed at 5% pressure, but its stability is unchecked; the other sets use vacuum fields. The 4% pressure limit is assumed for all.
+- Ballooning and global stability. The Mercier test (Dec 24) is failed by both QH plasma shapes at plant pressure; the 4% pressure limit is still assumed for all.
 - Turbulence. Confinement uses the ISS04 fit to past stellarators.
 - Buckling, gravity, cooling shrinkage, welds and fatigue in the steel, and how far the whole ring moves.
-- Magnet placement errors, the exhaust, and openings for pipes and maintenance.
+- Magnetic islands from coil errors, coil current errors, the exhaust, and openings for pipes and maintenance. (Coil shape and placement errors: Dec 24.)
 - Fast helium was followed for 0.01 s without collisions. It takes longer than that to slow down, so real losses would be higher.
 
 ## Files
 
 - `coils.py`, `scan.py` design magnets (`rmax` limits how far coils swing out, `hold_field` keeps the plasma field strong; `test_coils.py` checks both); `tradeoff.py` re-shapes a set for less energy or force; `add.py` puts new sets into `magnets.json`; `search.js` finds the best chance per width (`node fusion/stellarator/search.js id 30,40 300 1.5`); `alphas.py`, `test_all.py` follow fast helium in the coils' field, `alphas_eq.py` in a full-pressure equilibrium; `peak.py` finds the field at the magnets; `energy.py` the stored energy; `frame.py` the steel; `collect.py` gathers it into `magnets.json` and `shapes.json`. Set `SIMSOPT_FILES` to SIMSOPT's `tests/test_files` folder (and `COILSETS` for `energy.py`). Full-pressure shapes (`coils.FULL_PRESSURE`) also need the `virtual_casing` package, and `alphas_eq.py` needs `booz_xform`. `collect.py` still has paths from the first machine; the first 17 sets were not saved.
+- `stability.py` runs the Mercier test with DESC (`test_stability.py` checks it against VMEC); `errors.py` builds the coils slightly wrong at random (results in `coilsets/errors.jsonl`).
 - `cad.py` saves the best design as STEP files for Onshape or SolidWorks (needs cadquery).
 - `plant.js` is the whole-plant estimate. On PROCESS's own stellarator example it gives 2,768 MW of fusion (PROCESS: 2,973), 2.95 s confinement (3.04) and 4.08% pressure (4.00).

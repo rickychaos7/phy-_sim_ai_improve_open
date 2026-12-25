@@ -21,7 +21,9 @@ class Scaled:
         bs.set_points(s.gamma().reshape((-1, 3))); self.size, self.factor = size, field / np.mean(np.linalg.norm(bs.B(), axis=1))
 
 
-def losses(shape, bs, n=200, tmax=1e-2, degree=3, grid=20, minor=1.7, field=5.7, seed=1):
+def losses(shape, bs, n=200, tmax=1e-2, degree=3, grid=20, minor=1.7, field=5.7, seed=1, symmetric=True):
+    """symmetric=False: the coils have errors that break the machine's symmetry, so the field is sampled over the
+    whole ring and both halves instead of one mirrored section."""
     full = surface(shape, 64, 32, 'full torus'); size = minor / full.minor_radius()
     base = Scaled(bs, size, field, full)
     from simsopt.geo import CurveXYZFourier
@@ -33,7 +35,10 @@ def losses(shape, bs, n=200, tmax=1e-2, degree=3, grid=20, minor=1.7, field=5.7,
     inner = SurfaceRZFourier.from_wout(f'{FILES}/{WOUT[shape]}', s=0.25, range='full torus', nphi=64, ntheta=32); inner.x = inner.x * (size / inner.get_rc(0, 0)) * 1.0
     pts = full.gamma(); r = np.linalg.norm(pts[:, :, :2], axis=2); z = pts[:, :, 2]; pad = .1 * minor
     nfp = full.nfp
-    f = InterpolatedField(big, degree, (r.min() - pad, r.max() + pad, grid), (0, 2 * np.pi / nfp, grid * 2), (0, z.max() + pad, grid // 2), True, nfp=nfp, stellsym=True)
+    if symmetric:
+        f = InterpolatedField(big, degree, (r.min() - pad, r.max() + pad, grid), (0, 2 * np.pi / nfp, grid * 2), (0, z.max() + pad, grid // 2), True, nfp=nfp, stellsym=True)
+    else:
+        f = InterpolatedField(big, degree, (r.min() - pad, r.max() + pad, grid), (0, 2 * np.pi, grid * 2 * nfp), (-z.max() - pad, z.max() + pad, grid), True, nfp=1, stellsym=False)
     big.set_points(pts.reshape((-1, 3))); f.set_points(pts.reshape((-1, 3))); err = float(np.max(np.abs(big.B() - f.B())) / field)
     edge = SurfaceClassifier(full, h=.1 * minor, p=2)
     ty, hits = trace_particles_starting_on_surface(inner, f, n, tmax=tmax, seed=seed, mass=ALPHA_PARTICLE_MASS, charge=ALPHA_PARTICLE_CHARGE, Ekin=FUSION_ALPHA_PARTICLE_ENERGY,

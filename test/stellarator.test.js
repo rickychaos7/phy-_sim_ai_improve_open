@@ -48,3 +48,13 @@ test('the full-pressure plasma shape (QH5) has its own size and twist, and still
   near(analyse(d, m).a, 14 / 6.55, 1e-9, 'minor radius');
   assert.ok(analyse(d, m).volume > analyse(d, { ...m, shape: 'QH' }).volume, 'fatter plasma than QH at the same ring size');
 });
+
+test('the published stellarator carries its stability result, and it matches the DESC runs', () => {
+  const runs = readFileSync(new URL('../fusion/stellarator/stability.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+  const qh = runs.filter(r => r.wout.includes('LandremanPaul2021_QH') && r.res && Math.abs(r.beta - 0.04) < 0.003);
+  assert.ok(qh.length >= 3, 'DESC solved the champion plasma shape at 4% pressure');
+  const stable = qh.every(r => r.unstable_share === 0);
+  assert.equal(best.checks.mercier_stable, stable, 'champion.json reports the Mercier result honestly');
+  const w7x = runs.find(r => r.wout.includes('W7-X') && r.vmec_DMerc);
+  assert.ok(w7x.D_Mercier.every(x => x > 0), 'W7-X, built to pass, passes');
+});
