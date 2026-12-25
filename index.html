@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Reality engine</title>
-<meta name="claude:search" content="A 3D physics sandbox that improves its own physics. Load a wrecking ball, dominoes, a catapult, curveballs or steel balls, throw balls, change gravity, wind and air, or type a scene for Claude to build. Below it, a live scoreboard tests the engine against 15 physics situations while a search tries to raise the score. Cobalt blue stage with coral and yellow blocks. Also called a physics simulator, contraption playground or self-improving engine.">
+<meta name="claude:search" content="A 3D physics sandbox that improves its own physics. Things bend, break, heat up, float, splash and pull on each other like magnets. Load a wrecking ball, breaking bridge, hot steel beam, wall of water, copper pipe, magnetic bottle, fan or dominoes, throw balls, change gravity, wind and air, or type a scene for Claude to build. Below it, a live scoreboard tests the engine against 15 physics situations while a search tries to raise the score, and 13 more checks compare it with real experiments and exact answers. Cobalt blue stage with coral and yellow blocks. Also called a physics simulator, contraption playground or self-improving engine.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Figtree:wght@400;600&display=swap">
 <style>
@@ -52,6 +52,15 @@ code{display:block;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-
 <div id="laws"></div>
 <button id="copy" disabled>Copy these settings</button></div>
 <div id="bars"></div></section>
+<style>
+#real{border-top:1px solid var(--line);padding:clamp(28px,4vw,56px) max(16px,3vw);max-width:1320px}#real p{max-width:62ch;margin:8px 0 16px}
+#proof{margin:24px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:22px clamp(24px,4vw,56px)}
+#proof div{border-top:2px solid var(--line);padding-top:10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-content:start}#proof b.off{font:700 22px/1.2 "Familjen Grotesk",system-ui,sans-serif;font-variant-numeric:tabular-nums}#proof small{grid-column:1/-1;font-size:14px;color:var(--soft)}
+</style>
+<section id="real"><h2>Checked against real experiments</h2>
+<p>Bending, heat, water, wind and magnets have their own checks. “Measured” means the engine is compared with an experiment somebody did. “Calculated” means there is an exact answer to compare with.</p>
+<button id="recheck">Run these checks here</button> <span class="soft" id="state" role="status"></span>
+<div id="proof"></div></section>
 <script type="module" onerror="document.getElementById('msg').textContent='The graphics or physics library could not load. Check your connection and reload.'">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -61,6 +70,7 @@ import { validate, LAWS } from './engine/model.js';
 import { prompt, readModel } from './improve/ai.js';
 import { TESTS } from './reality/tests.js';
 import { FRAME } from './engine/world.js';
+import { PHYSICS } from './reality/physics.js';
 const $ = i => document.getElementById(i), msg = t => { $('msg').textContent = t; };
 try {
 const get = async p => validate(await (await fetch(p)).json());
@@ -80,12 +90,13 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI
 const grid = new THREE.GridHelper(60, 60, 0xffffff, 0xffffff); grid.material.transparent = true; grid.material.opacity = 0.13; grid.position.y = 0.004; stage.add(grid);
 const paint = Object.fromEntries(Object.entries({ coral: 0xff5638, white: 0xf5f7ff, ink: 0x0f1f55, sun: 0xffd23e, sky: 0x8fb4ff }).map(([k, c]) => [k, new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 })]));
 const cube = new THREE.BoxGeometry(1, 1, 1), orb = new THREE.SphereGeometry(1, 32, 20), show = new THREE.Group(); stage.add(show);
-const mesh = t => { const m = new THREE.Mesh(t.shape === 'ball' ? orb : cube, paint[t.color]); t.shape === 'ball' ? m.scale.setScalar(t.size) : m.scale.set(...t.size); m.castShadow = m.receiveShadow = true; show.add(m); return m; };
+const mesh = t => { const m = new THREE.Mesh(t.shape === 'ball' ? orb : cube, t.temp !== undefined ? paint[t.color].clone() : paint[t.color]); t.shape === 'ball' ? m.scale.setScalar(t.size) : m.scale.set(...t.size); m.castShadow = m.receiveShadow = true; show.add(m); return m; };
 const fit = () => { const w = view.clientWidth, h = view.clientHeight; gl.setSize(w, h); cam.aspect = w / h; cam.fov = w < h ? 60 : 42; cam.updateProjectionMatrix(); };
 const seen = new ResizeObserver(fit); seen.observe(view); fit();
 
 // ---- simulation
 await R.init();
+const mine = { gravity: 9.8, air: true, wind: 0 }; // what the person last set, kept when a preset brings its own
 let scene, live, name = 'Wrecking ball', paused = false, slow = false, debt = 0, thrown = [];
 // a dotted path behind things that ask for one
 const dot = new THREE.SphereGeometry(0.05, 8, 6);
@@ -93,22 +104,52 @@ const trail = p => { p.dots = new THREE.InstancedMesh(dot, paint[p.thing.color],
 const at = new THREE.Matrix4(); let beat = 0;
 const mark = () => { if (beat++ % 3) return; for (const p of live.placed) if (p.dots && p.dots.count < 400) { p.dots.setMatrixAt(p.dots.count++, at.makeTranslation(p.mesh.position)); p.dots.instanceMatrix.needsUpdate = true; } };
 const pose = p => { const t = p.body.translation(), r = p.body.rotation(); p.mesh.position.set(t.x, t.y, t.z); p.mesh.quaternion.set(r.x, r.y, r.z, r.w); };
+// Bars, water, coils, pipes, fans and charged particles
+const ember = [[500, 0x000000], [700, 0x8a1500], [900, 0xe03c00], [1100, 0xff8a1a], [1400, 0xffe08a]].map(([t, c]) => [t, new THREE.Color(c)]);
+const heatGlow = (m, T) => { if (!m.emissive) return; let i = 1; while (i < ember.length - 1 && T > ember[i][0]) i++; const [a, b] = [ember[i - 1], ember[i]]; m.emissive.copy(a[1]).lerp(b[1], Math.min(1, Math.max(0, (T - a[0]) / (b[0] - a[0])))); };
+const LOOK = { steel: 0x9fb0d8, spring: 0x9fb0d8, aluminium: 0xdfe6f5, copper: 0xe08a4a, wood: 0xe7c48a, glass: 0xcfeaff, concrete: 0xc2c6d2, rubber: 0x3a3f58 }, strain = new THREE.Color(0xff5638), up = new THREE.Vector3(0, 1, 0), front = new THREE.Vector3(0, 0, 1), way = new THREE.Vector3();
+const drop = new THREE.SphereGeometry(1, 8, 6), wetPaint = new THREE.MeshStandardMaterial({ color: 0xa9dcff, roughness: 0.25 }), copper = new THREE.MeshStandardMaterial({ color: 0xe08a4a, roughness: 0.4, metalness: 0.3 }), pipePaint = new THREE.MeshStandardMaterial({ color: 0xe08a4a, roughness: 0.4, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false }), glassLine = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 }), spark = new THREE.MeshBasicMaterial({ color: 0xffd23e });
+const many = (geo, mat, n, shade) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.castShadow = m.receiveShadow = shade; show.add(m); return m; };
+function furnish(s) {
+  live.pieces = live.bars.flatMap((bar, k) => bar.bodies.map((body, i) => { const m = new THREE.Mesh(cube, new THREE.MeshStandardMaterial({ color: LOOK[s.bars[k].material], roughness: 0.6 })); m.scale.set(bar.h * 1.02, bar.height, bar.width); m.castShadow = m.receiveShadow = true; show.add(m); return { body, mesh: m, links: bar.links.filter(l => l.a === body || l.b === body), base: new THREE.Color(LOOK[s.bars[k].material]) }; }));
+  if (live.water) { const [a, b, c, d, e, f] = live.water.box, g = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(d - a, e - b, f - c)), glassLine); g.position.set((a + d) / 2, (b + e) / 2, (c + f) / 2); show.add(g); live.drops = many(drop, wetPaint, live.water.n, false); }
+  for (const c of s.coils) { const m = new THREE.Mesh(new THREE.TorusGeometry(c.radius, 0.09, 12, 64), copper); m.position.set(...c.pos); m.quaternion.setFromUnitVectors(front, way.set(...c.axis)); m.castShadow = true; show.add(m); }
+  for (const t of s.tubes) { const m = new THREE.Mesh(new THREE.CylinderGeometry(t.radius, t.radius, t.length, 40, 1, true), pipePaint); m.position.set(...t.pos); m.quaternion.setFromUnitVectors(up, way.set(...t.axis)); show.add(m); }
+  for (const f of s.fans) { const m = new THREE.Mesh(new THREE.TorusGeometry(f.width / 2, 0.06, 10, 48), paint.white), b = new THREE.Mesh(new THREE.BoxGeometry(f.width * 0.95, f.width * 0.16, 0.03), paint.ink); m.position.set(...f.pos); m.quaternion.setFromUnitVectors(front, way.set(...f.dir)); m.add(b); m.castShadow = true; show.add(m); (live.blades ??= []).push(b); }
+  if (s.ions.length) { live.sparks = many(drop, spark, s.ions.length * 16, false); live.past = s.ions.map(i => Array(16).fill(i.pos)); }
+}
+function repaint() {
+  const { water: w, heat, magnets } = live;
+  if (live.drops) { const r = w.h * 0.4; for (let i = 0; i < w.n; i++) live.drops.setMatrixAt(i, at.makeScale(r, r, r).setPosition(w.x[i * 3] + w.box[0], w.x[i * 3 + 1] + w.box[1], w.x[i * 3 + 2] + w.box[2])); live.drops.instanceMatrix.needsUpdate = true; }
+  for (const p of live.pieces) { pose(p); const load = Math.max(0, ...p.links.map(l => l.load || 0)); if (!heat) p.mesh.material.color.copy(p.base).lerp(strain, Math.min(1, load * load)); else heatGlow(p.mesh.material, heat.at(p.body)); }
+  if (heat) for (const p of live.placed) if (p.thing.temp !== undefined) heatGlow(p.mesh.material, heat.at(p.body));
+  if (live.sparks) live.past.forEach((q, i) => q.forEach((x, k) => { const r = 0.09 * (1 - k / 17); live.sparks.setMatrixAt(i * 16 + k, at.makeScale(r, r, r).setPosition(...x)); live.sparks.instanceMatrix.needsUpdate = true; }));
+  live.blades?.forEach(b => { b.rotation.z -= 0.45; });
+}
+const tick = () => { live.sim.frame(); live.placed.forEach(pose); mark(); if (live.past && beat % 2) live.magnets.ions.forEach((p, i) => { live.past[i].unshift([...p.x]); live.past[i].pop(); }); };
 function load(s) {
-  const next = build(R, model, s); live?.sim.free(); live = next; scene = s; show.clear(); thrown = []; debt = 0;
+  const next = build(R, model, s); live?.sim.free(); live = next; scene = s; show.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); show.clear(); thrown = []; debt = 0;
   live.placed.forEach(p => { p.mesh = mesh(p.thing); pose(p); if (p.thing.trail) trail(p); });
+  furnish(s); repaint();
   $('grav').value = s.gravity; $('gravout').textContent = `${s.gravity.toFixed(1)} m/s²`; $('air').setAttribute('aria-pressed', s.air); $('wind').value = s.wind[0]; $('windout').textContent = `${s.wind[0].toFixed(1)} m/s`;
 }
 const HINT = { 'Drop race': 'Same size, different weights. They only separate once the engine has learned about air.',
-  Curveballs: 'Same throw, different spin. They only curve apart once the engine has learned about lift.', 'Steel balls': 'Harder hits should keep less of their speed, once the engine has learned how steel behaves.' };
+  Curveballs: 'Same throw, different spin. They only curve apart once the engine has learned about lift.', 'Steel balls': 'Harder hits should keep less of their speed, once the engine has learned how steel behaves.',
+  'Breaking bridge': 'Heavier and heavier balls land on a wooden plank. It turns red where it is close to breaking.', 'Hot steel': 'Two identical steel beams carry 300 kg. The one at 850 °C has lost most of its strength.',
+  'Float or sink': 'Each thing has the true weight of its material. Nothing tells wood to float; the water pressure does it.', 'Wall of water': 'The water starts held up at one end, then falls and carries the wooden boxes away.',
+  'Copper pipe': 'The coral ball is a magnet. Copper is not magnetic, but the falling magnet makes a current in it that slows the fall.', Magnets: 'The coral and yellow balls are magnets. The white ones are plain steel.',
+  'Magnetic bottle': 'Two coils trap charged particles, the idea behind a fusion reactor. Those aimed along the axis leak out of the ends. Slowed down and enlarged.', Fan: 'A fan blows on light boards. The wind fades as it spreads out.' };
+const NEAR = { 'Breaking bridge': [12, 2.4], 'Hot steel': [10, 1.9], 'Float or sink': [7.5, 1.6], 'Wall of water': [10, 1.6], 'Copper pipe': [13, 3.4], Magnets: [7, 0.9], 'Magnetic bottle': [13, 4], Fan: [13, 1.6] }; // distance, and height of the middle
+const frameUp = n => { const [d, y] = NEAR[n] ?? [17.5, 3.6]; orbit.target.set(0, y, 0); cam.position.set(d * 0.17, y + d * 0.2, d * 0.97); orbit.update(); };
 const press = () => document.querySelectorAll('#presets button').forEach(b => b.setAttribute('aria-pressed', b.textContent === name));
-const preset = n => { name = n; load(cleanScene({ gravity: +$('grav').value, air: $('air').getAttribute('aria-pressed') === 'true', wind: [+$('wind').value, 0, 0], ...PRESETS[n] })); press(); msg(HINT[n] ?? 'Click to throw a ball. Drag to look around.'); };
+const preset = n => { name = n; frameUp(n); load(cleanScene({ ...mine, wind: [mine.wind, 0, 0], ...PRESETS[n] })); press(); msg(HINT[n] ?? 'Click to throw a ball. Drag to look around.'); };
 Object.keys(PRESETS).forEach(n => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => preset(n); $('presets').append(b); });
 preset(name);
 const toggle = (id, f) => { $(id).onclick = () => { const on = $(id).getAttribute('aria-pressed') !== 'true'; $(id).setAttribute('aria-pressed', on); f(on); }; };
-toggle('pause', v => { paused = v; }); toggle('slow', v => { slow = v; }); toggle('air', v => { scene.air = v; live.sim.air = v; });
+toggle('pause', v => { paused = v; }); toggle('slow', v => { slow = v; }); toggle('air', v => { mine.air = v; scene.air = v; live.sim.air = v; });
 $('again').onclick = () => load(scene);
-$('grav').oninput = e => { const g = +e.target.value; scene.gravity = g; live.sim.world.gravity = { x: 0, y: -g, z: 0 }; $('gravout').textContent = `${g.toFixed(1)} m/s²`; };
-$('wind').oninput = e => { const v = +e.target.value; scene.wind = [v, 0, 0]; live.sim.wind = { x: v, y: 0, z: 0 }; $('windout').textContent = `${v.toFixed(1)} m/s`; };
+$('grav').oninput = e => { const g = +e.target.value; mine.gravity = g; scene.gravity = g; live.sim.world.gravity = { x: 0, y: -g, z: 0 }; $('gravout').textContent = `${g.toFixed(1)} m/s²`; };
+$('wind').oninput = e => { const v = +e.target.value; mine.wind = v; scene.wind = [v, 0, 0]; live.sim.wind = { x: v, y: 0, z: 0 }; $('windout').textContent = `${v.toFixed(1)} m/s`; };
 function throwBall(x, y) {
   const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(x, y), cam); const d = ray.ray.direction, o = ray.ray.origin.clone().addScaledVector(d, 2);
   const thing = { shape: 'ball', size: 0.35, pos: o.toArray(), rot: [0, 0, 0], vel: d.clone().multiplyScalar(26).toArray(), mass: 6, fixed: false, friction: 0.5, bounce: 0.3, color: 'coral' };
@@ -120,7 +161,7 @@ gl.domElement.addEventListener('pointerup', e => { if (!down || e.button || Math
 view.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); throwBall(0, 0); } });
 let last = performance.now();
 function draw(now) {
-  if (!paused) { debt += Math.min(0.05, (now - last) / 1000) * (slow ? 0.2 : 1); while (debt >= FRAME) { live.sim.frame(); live.placed.forEach(pose); mark(); debt -= FRAME; } }
+  if (!paused) { debt += Math.min(0.05, (now - last) / 1000) * (slow ? 0.2 : 1); const start = performance.now(); let moved = false; while (debt >= FRAME) { tick(); moved = true; debt -= FRAME; if (performance.now() - start > 24) debt = 0; } if (moved) repaint(); } // a heavy scene runs slower rather than jerkily
   last = now; gl.render(stage, cam); if (!window.HOLD) requestAnimationFrame(draw);
 }
 requestAnimationFrame(draw);
@@ -145,6 +186,15 @@ lab.postMessage({ model });
 $('run').onclick = () => setOn(!on); $('trained').onclick = () => swap(TRAINED); $('reset').onclick = () => { rejected = []; swap(START); };
 $('copy').onclick = async () => { const t = JSON.stringify(model, null, 2); try { await navigator.clipboard.writeText(t); $('copy').textContent = 'Copied'; } catch { $('tries').textContent = t; } setTimeout(() => { $('copy').textContent = 'Copy these settings'; }, 1500); };
 
+// ---- physics checks
+const short = v => Math.abs(v) >= 100 ? v.toFixed(0) : String(+v.toPrecision(3)), proof = PHYSICS.map(t => { const d = document.createElement('div'), n = document.createElement('span'), e = document.createElement('b'), i = document.createElement('small'); n.textContent = t.name; e.className = 'off'; e.textContent = '–'; d.append(n, e, i); $('proof').append(d); return { e, i }; });
+const prove = (r, k) => { if (!r) return; const [a, b] = r.pairs.at(-1), n = r.pairs.length; proof[k].e.textContent = `${(r.error * 100).toFixed(1)}% off`; proof[k].i.textContent = `${r.topic}. ${r.measured ? 'Measured' : 'Calculated'} ${short(b)}, engine ${short(a)} (${r.unit})${n > 1 ? `. Average of ${n} cases, last one shown` : ''}`; };
+fetch('./reality/results.json').then(r => r.json()).then(all => PHYSICS.forEach((t, k) => prove(all.find(r => r.name === t.name), k))).catch(() => { $('state').textContent = 'Press the button to see the results.'; });
+$('recheck').onclick = () => {
+  $('recheck').disabled = true; $('state').textContent = 'Running, about a minute…'; const w = new Worker(new URL('./web/checks.js', import.meta.url), { type: 'module' }), end = t => { $('state').textContent = t; $('recheck').disabled = false; w.terminate(); };
+  w.onmessage = ({ data: d }) => { if (d.error) end(`The checks stopped: ${d.error}`); else if (d.done) end('Done. These are results from your own device.'); else { prove(d.result, d.i); $('state').textContent = `${d.i + 1} of ${PHYSICS.length} done…`; } }; w.onerror = () => end('The checks could not start in this browser.'); w.postMessage({ model });
+};
+
 // ---- Claude, only where the page can reach it
 const sample = await window.claude?.use?.('sample').catch(() => null);
 if (sample) {
@@ -162,6 +212,6 @@ if (sample) {
     $('idea').disabled = false;
   };
 }
-window.lab = { step: n => { for (let i = 0; i < n; i++) { live.sim.frame(); live.placed.forEach(pose); mark(); } gl.render(stage, cam); }, preset, load, cleanScene };
+window.lab = { step: n => { for (let i = 0; i < n; i++) tick(); repaint(); gl.render(stage, cam); }, preset, load, cleanScene };
 } catch (e) { msg(`The sandbox could not start: ${e.message}`); }
 </script></body></html>

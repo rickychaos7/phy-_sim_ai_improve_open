@@ -5,7 +5,7 @@
 There are two parts:
 
 - **[Fusion reactor designer](fusion/index.html)** searches for the smallest tokamak that passes known physics and engineering limits.
-- **Physics sandbox** (below) is a general engine that learns laws of motion by testing itself.
+- **Physics sandbox** (below) is a general engine that learns laws of motion by testing itself. Things in it bend, break, heat up, float, splash, blow about and pull on each other like magnets.
 
 ## Fusion
 
@@ -44,6 +44,7 @@ Then open http://localhost:8080.
 | Command | What it does |
 |---|---|
 | `npm run score` | Tests the current best model on fresh situations |
+| `npm run physics` | Checks bending, heat, water, air and magnets against experiments and exact answers |
 | `npm run improve -- --minutes 60` | Improves it for an hour, saving as it goes |
 | `npm run improve -- --minutes 60 --ai` | The same, with an AI suggesting the changes |
 | `npm test` | Checks the code itself |
@@ -97,7 +98,7 @@ The tests are public, but their numbers are random every time, so memorising ans
 
 **A better model:** run the improver, then open a pull request with your `model/champion.json`. GitHub judges it automatically on 24 fresh rounds.
 
-**A new test:** this is the most valuable contribution, because the engine can only improve at what is measured. Add it to `reality/tests.js` and cite where the right answer comes from. Data measured from real objects is especially welcome.
+**A new test:** this is the most valuable contribution, because the engine can only improve at what is measured. Add it to `reality/tests.js`, or to `reality/physics.js` if it is slow, and cite where the right answer comes from. Data measured from real objects is especially welcome.
 
 **A new kind of physics:** changes to the code need a person to review them before merging.
 
@@ -114,9 +115,10 @@ The search borrows ideas from [LLM-SR](https://arxiv.org/abs/2404.18400) and rel
 
 ## Honest limits
 
-- "Reality" here means textbook laws and published fits, not our own measurements. The engine rediscovers known physics; it does not find new physics.
+- "Reality" here means textbook laws and other people's published measurements, not our own. The engine rediscovers known physics; it does not find new physics.
 - Curveball lift was measured on baseballs with seams, but is applied to every ball, with smooth-ball drag. It is tested for spin ratios of 0.12 to 0.3 only.
-- Boxes feel drag as if they were balls of equal volume, and get no lift.
+- Boxes feel the wind on each face, but no friction along their sides.
 - Steel bounce uses a ball's whole speed, so glancing hits are approximate.
-- Nothing bends, breaks, flows or burns yet.
+- Bending, heat, water, air and magnets are simplified. [PHYSICS.md](PHYSICS.md) lists how close each one is and what is missing. Nothing melts or burns yet.
+- The search tunes only the laws in `model/champion.json`. The newer physics is improved by changing the code.
 - The score levels off once the tests are nearly solved. Harder tests are what move it forward.

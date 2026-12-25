@@ -1,0 +1,284 @@
+[
+ {
+  "topic": "Bending",
+  "name": "Steel ruler with weights on its tip",
+  "unit": "m of drop",
+  "measured": true,
+  "limit": 0.05,
+  "pairs": [
+   [
+    0.08947,
+    0.09
+   ],
+   [
+    0.1458,
+    0.154
+   ],
+   [
+    0.1933,
+    0.2
+   ],
+   [
+    0.2247,
+    0.231
+   ],
+   [
+    0.2465,
+    0.253
+   ],
+   [
+    0.2637,
+    0.27
+   ],
+   [
+    0.2765,
+    0.283
+   ]
+  ],
+  "error": 0.0274
+ },
+ {
+  "topic": "Bending",
+  "name": "Vibrating steel bar",
+  "unit": "per second",
+  "measured": true,
+  "limit": 0.08,
+  "pairs": [
+   [
+    30.08,
+    31.9
+   ]
+  ],
+  "error": 0.0572
+ },
+ {
+  "topic": "Bending",
+  "name": "Load that breaks wood and glass, or bends steel for good",
+  "unit": "N",
+  "measured": false,
+  "limit": 0.04,
+  "pairs": [
+   [
+    641.7,
+    628.6
+   ],
+   [
+    287.5,
+    286.3
+   ],
+   [
+    2641,
+    2619
+   ]
+  ],
+  "error": 0.0111
+ },
+ {
+  "topic": "Heat",
+  "name": "Hot thermometer cooling in a vacuum",
+  "unit": "times its speed at 80 °C",
+  "measured": true,
+  "limit": 0.06,
+  "pairs": [
+   [
+    6.385,
+    6.144
+   ],
+   [
+    5.365,
+    5.063
+   ],
+   [
+    4.461,
+    4.253
+   ],
+   [
+    3.665,
+    3.506
+   ],
+   [
+    2.967,
+    2.81
+   ],
+   [
+    2.36,
+    2.23
+   ],
+   [
+    1.835,
+    1.736
+   ],
+   [
+    1.384,
+    1.322
+   ]
+  ],
+  "error": 0.0514
+ },
+ {
+  "topic": "Heat",
+  "name": "Heat made by a skidding box",
+  "unit": "J",
+  "measured": false,
+  "limit": 0.01,
+  "pairs": [
+   [
+    180,
+    180
+   ]
+  ],
+  "error": 0.0001
+ },
+ {
+  "topic": "Heat",
+  "name": "Heat creeping along a copper bar",
+  "unit": "°C of warming",
+  "measured": false,
+  "limit": 0.08,
+  "pairs": [
+   [
+    64.06,
+    65.07
+   ],
+   [
+    41.73,
+    43.14
+   ],
+   [
+    24.58,
+    25.71
+   ],
+   [
+    12.98,
+    13.67
+   ]
+  ],
+  "error": 0.0356
+ },
+ {
+  "topic": "Water",
+  "name": "Collapsing wall of water",
+  "unit": "x √(g x height)",
+  "measured": true,
+  "limit": 0.25,
+  "pairs": [
+   [
+    1.74,
+    1.47
+   ]
+  ],
+  "error": 0.1837
+ },
+ {
+  "topic": "Water",
+  "name": "How deep floating blocks sit",
+  "unit": "m",
+  "measured": false,
+  "limit": 0.08,
+  "pairs": [
+   [
+    0.1455,
+    0.1503
+   ],
+   [
+    0.3329,
+    0.3006
+   ],
+   [
+    0.4522,
+    0.4259
+   ]
+  ],
+  "error": 0.0672
+ },
+ {
+  "topic": "Water",
+  "name": "Water rocking in a tank",
+  "unit": "s",
+  "measured": false,
+  "limit": 0.05,
+  "pairs": [
+   [
+    1.227,
+    1.182
+   ]
+  ],
+  "error": 0.0383
+ },
+ {
+  "topic": "Moving air",
+  "name": "Wind on a cube, edge first",
+  "unit": "drag coefficient",
+  "measured": true,
+  "limit": 0.1,
+  "pairs": [
+   [
+    0.7429,
+    0.8
+   ]
+  ],
+  "error": 0.0714
+ },
+ {
+  "topic": "Magnets",
+  "name": "Magnets falling in a copper pipe",
+  "unit": "m/s",
+  "measured": true,
+  "limit": 0.08,
+  "pairs": [
+   [
+    0.06586,
+    0.0687
+   ],
+   [
+    0.1031,
+    0.1045
+   ],
+   [
+    0.1219,
+    0.1275
+   ],
+   [
+    0.1674,
+    0.1825
+   ],
+   [
+    0.2392,
+    0.2473
+   ],
+   [
+    0.1584,
+    0.1513
+   ]
+  ],
+  "error": 0.0435
+ },
+ {
+  "topic": "Magnets",
+  "name": "Magnet floating above a magnet",
+  "unit": "m",
+  "measured": false,
+  "limit": 0.01,
+  "pairs": [
+   [
+    0.1258,
+    0.1258
+   ]
+  ],
+  "error": 0.0001
+ },
+ {
+  "topic": "Magnets",
+  "name": "Escape angle of a magnetic bottle",
+  "unit": "°",
+  "measured": false,
+  "limit": 0.05,
+  "pairs": [
+   [
+    53.42,
+    53.67
+   ]
+  ],
+  "error": 0.0047
+ }
+]
