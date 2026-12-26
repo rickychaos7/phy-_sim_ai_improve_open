@@ -2,7 +2,7 @@
 // engine with an experiment somebody did; the others with an exact answer. They are slower
 // than reality/tests.js, so the search does not repeat them. Sources are in PHYSICS.md.
 import { SimWorld, AIR } from '../engine/world.js';
-import { Heat } from '../engine/heat.js';
+import { Heat, shellStep, shells, standIn } from '../engine/heat.js';
 import { Water } from '../engine/water.js';
 import { Magnets, MU0 } from '../engine/magnets.js';
 import { MATERIALS } from '../engine/materials.js';
@@ -81,6 +81,26 @@ function bottle(R, m) { // widest angle, in degrees, at which a charged particle
   w.free(); return [(lo + hi) / 2, real];
 }
 
+// Exact answers for a body cooled through its surface with a fixed heat-transfer coefficient (Carslaw and
+// Jaeger, Conduction of Heat in Solids, 1959, sections 3.11 and 9.4): share of the starting temperature
+// difference left at the middle (or on average) after a time Fo = time x diffusivity / half-width^2.
+function roots(f, step, n, part = 1) { const out = []; for (let i = 0; i < n; i++) { let lo = i * step + 1e-9, hi = (i + part) * step - 1e-9; for (let k = 0; k < 100; k++) { const m = (lo + hi) / 2; f(lo) * f(m) <= 0 ? hi = m : lo = m; } out.push((lo + hi) / 2); } return out; }
+export function ballExact(Bi, Fo) { return roots(z => 1 - z / Math.tan(z) - Bi, Math.PI, 60).reduce((s, z) => s + 4 * (Math.sin(z) - z * Math.cos(z)) / (2 * z - Math.sin(2 * z)) * Math.exp(-z * z * Fo), 0); }
+export function slabExact(Bi, Fo, average) { return roots(z => z * Math.tan(z) - Bi, Math.PI, 80, 0.5).reduce((s, z) => s + 4 * Math.sin(z) / (2 * z + Math.sin(2 * z)) * Math.exp(-z * z * Fo) * (average ? Math.sin(z) / z : 1), 0); }
+export function cooled(half, Bi, Fo, steps = 400) { // shells of a ball (one number) or box (three half-sizes): middle and average left
+  const k = 40, rc = 3.6e6, box = Array.isArray(half), L = box ? Math.min(...half) : half, V = box ? 8 * half[0] * half[1] * half[2] : 4 / 3 * Math.PI * L ** 3;
+  const f = box ? standIn(...half) : { R: L, p: 3, A: 4 * Math.PI * L * L }, g = shells(rc * V, k, f.A, f.R, f.p), dt = Fo * L * L / (k / rc) / steps;
+  let T = new Float64Array(g.c.length).fill(1); for (let i = 0; i < steps; i++) ({ T } = shellStep(T, g.c, g.G, g.Gs, Bi * k / L * f.A, 0, dt));
+  return { middle: T[0], average: T.reduce((s, t, i) => s + g.c[i] * t, 0) / (rc * V) };
+}
+function ballCooling() { return [[1, 0.1], [1, 0.3], [5, 0.1], [5, 0.3]].map(([Bi, Fo]) => [cooled(0.05, Bi, Fo).middle, ballExact(Bi, Fo)]); }
+function boxCooling() { // a cube, a brick and a plate: the box answer is the product of three slab answers
+  const out = []; for (const h of [[1, 1, 1], [2, 1, 0.5], [10, 10, 1]]) for (const [Bi, Fo] of [[1, 0.1], [5, 0.1], [5, 0.3]]) {
+    const half = h.map(x => x * 0.05), L = Math.min(...half), ex = avg => half.map(x => slabExact(Bi * x / L, Fo * L * L / (x * x), avg)).reduce((a, b) => a * b, 1), r = cooled(half, Bi, Fo);
+    out.push([r.middle, ex(false)], [r.average, ex(true)]); }
+  return out;
+}
+
 const RULER = [[0, 0.090], [0.098, 0.154], [0.196, 0.200], [0.294, 0.231], [0.392, 0.253], [0.490, 0.270], [0.588, 0.283]];
 const COOLING = [[240, 10.69], [220, 8.81], [200, 7.40], [180, 6.10], [160, 4.89], [140, 3.88], [120, 3.02], [100, 2.30], [80, 1.74]];
 const PIPE = [[1, 12.1, 1.76, 0.0687], [1.5, 17.9, 2.36, 0.1045], [2, 23.8, 3.23, 0.1275], [3, 36.4, 5.00, 0.1825], [4, 48.2, 6.37, 0.2473], [1, 12.9, 1.17, 0.1513]];
@@ -89,9 +109,11 @@ export const PHYSICS = [
   { topic: 'Bending', name: 'Steel ruler with weights on its tip', unit: 'm of drop', measured: true, limit: 0.05, run: (R, m) => RULER.map(([F, y]) => [ruler(R, m, F), y]) },
   { topic: 'Bending', name: 'Vibrating steel bar', unit: 'per second', measured: true, limit: 0.08, run: (R, m) => [[hum(R, m), 31.9]] },
   { topic: 'Bending', name: 'Load that breaks wood and glass, or bends steel for good', unit: 'N', limit: 0.04, run: (R, m) => [['wood', 0.03], ['glass', 0.02], ['steel', 0.02]].map(([k, h]) => snap(R, m, k, h)) },
-  { topic: 'Heat', name: 'Hot thermometer cooling in a vacuum', unit: 'times its speed at 80 °C', measured: true, limit: 0.06, run: (R, m) => { const base = glow(R, m, 80); return COOLING.slice(0, -1).map(([T, v]) => [glow(R, m, T) / base, v / 1.74]); } },
+  { topic: 'Heat', name: 'Hot thermometer cooling in a vacuum', unit: 'times its speed at 80 °C', measured: true, limit: 0.05, run: (R, m) => { const base = glow(R, m, 80); return COOLING.slice(0, -1).map(([T, v]) => [glow(R, m, T) / base, v / 1.74]); } },
   { topic: 'Heat', name: 'Heat made by a skidding box', unit: 'J', limit: 0.01, run: (R, m) => [[skid(R, m), 180]] },
   { topic: 'Heat', name: 'Heat creeping along a copper bar', unit: '°C of warming', limit: 0.08, run: rod },
+  { topic: 'Heat', name: 'Middle of a hot ball cooled from outside', unit: 'share of the starting difference', limit: 0.01, run: ballCooling },
+  { topic: 'Heat', name: 'Middle and average of hot boxes cooled from outside', unit: 'share of the starting difference', limit: 0.03, run: boxCooling },
   { topic: 'Water', name: 'Collapsing wall of water', unit: 'x √(g x height)', measured: true, limit: 0.25, run: (R, m) => [[dam(R, m), 1.47]] },
   { topic: 'Water', name: 'How deep floating blocks sit', unit: 'm', limit: 0.08, run: (R, m) => [300, 600, 850].map(d => afloat(R, m, d)) },
   { topic: 'Water', name: 'Water rocking in a tank', unit: 's', limit: 0.05, run: (R, m) => [slosh(R, m)] },
