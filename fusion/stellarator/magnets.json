@@ -22,7 +22,8 @@
   "frame": {
    "total": 2.84,
    "coil": 0.65
-  }
+  },
+  "reach": 2.149
  },
  {
   "id": "QA-3-0.25-5",
@@ -47,7 +48,8 @@
   "frame": {
    "total": 2.78,
    "coil": 0.61
-  }
+  },
+  "reach": 1.973
  },
  {
   "id": "QA-3-0.25-6",
@@ -72,7 +74,8 @@
   "frame": {
    "total": 2.73,
    "coil": 0.62
-  }
+  },
+  "reach": 2.168
  },
  {
   "id": "QA-4-0.25-4.2",
@@ -97,7 +100,8 @@
   "frame": {
    "total": 2.99,
    "coil": 0.7
-  }
+  },
+  "reach": 1.817
  },
  {
   "id": "QA-4-0.28-5",
@@ -122,7 +126,8 @@
   "frame": {
    "total": 2.9,
    "coil": 0.61
-  }
+  },
+  "reach": 1.966
  },
  {
   "id": "QA-4-0.3-5.5",
@@ -147,7 +152,8 @@
   "frame": {
    "total": 2.87,
    "coil": 0.59
-  }
+  },
+  "reach": 2.088
  },
  {
   "id": "QA-4-0.35-6",
@@ -173,7 +179,8 @@
    "total": 2.78,
    "coil": 0.74,
    "openings": 2.93
-  }
+  },
+  "reach": 2.116
  },
  {
   "id": "QA-4-0.4-6.5",
@@ -195,7 +202,8 @@
    1156271,
    1720248
   ],
-  "frame": null
+  "frame": null,
+  "reach": 2.006
  },
  {
   "id": "QA-4-0.45-7",
@@ -217,7 +225,8 @@
    845140,
    2336185
   ],
-  "frame": null
+  "frame": null,
+  "reach": 2.093
  },
  {
   "id": "QA-5-0.28-5",
@@ -243,7 +252,8 @@
    "total": 2.89,
    "coil": 0.64,
    "openings": 2.94
-  }
+  },
+  "reach": 1.966
  },
  {
   "id": "QA-5-0.35-6",
@@ -268,7 +278,8 @@
   "frame": {
    "total": 2.8,
    "coil": 0.65
-  }
+  },
+  "reach": 1.918
  },
  {
   "id": "QH-4-0.13-3.5",
@@ -294,7 +305,8 @@
    "total": 3.37,
    "coil": 0.95,
    "openings": 3.65
-  }
+  },
+  "reach": 1.909
  },
  {
   "id": "QH-5-0.13-3.2",
@@ -320,7 +332,8 @@
    "total": 3.54,
    "coil": 0.94,
    "openings": 3.87
-  }
+  },
+  "reach": 1.899
  },
  {
   "id": "QH-5-0.16-3.8",
@@ -346,7 +359,8 @@
    "total": 3.41,
    "coil": 1.06,
    "openings": 3.9
-  }
+  },
+  "reach": 1.974
  },
  {
   "id": "QH-5-0.19-4.2",
@@ -372,7 +386,8 @@
    "total": 3.73,
    "coil": 0.78,
    "openings": 4.52
-  }
+  },
+  "reach": 1.922
  },
  {
   "id": "QH-5-0.22-4.6",
@@ -394,7 +409,8 @@
    308728,
    986709
   ],
-  "frame": null
+  "frame": null,
+  "reach": 1.787
  },
  {
   "id": "QH-6-0.16-3.8",
@@ -420,6 +436,482 @@
    "total": 3.48,
    "coil": 1.01,
    "openings": 4.22
+  },
+  "reach": 1.962
+ },
+ {
+  "id": "QH-5-0.13-3.2-r",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1328,
+  "spacing": 0.0597,
+  "length": 3.2,
+  "error": 0.0010247576036533808,
+  "worstError": 0.006164132820309592,
+  "lost": 0.0,
+  "particles": 300,
+  "peak": [
+   1.3614,
+   0.03221
+  ],
+  "current": 174697,
+  "energy": [
+   981990,
+   344179
+  ],
+  "force": 201458,
+  "energyWeight": 0.0,
+  "forceWeight": 0.0,
+  "frame": {
+   "total": 3.53,
+   "coil": 0.92,
+   "openings": 3.88
+  },
+  "reach": 1.906
+ },
+ {
+  "id": "QH-5-0.13-3.2-e0.001",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1307,
+  "spacing": 0.0594,
+  "length": 3.18,
+  "error": 0.0011152131706397065,
+  "worstError": 0.005993521702648996,
+  "lost": 0.0,
+  "particles": 300,
+  "peak": [
+   1.0274,
+   0.03646
+  ],
+  "current": 174702,
+  "energy": [
+   903268,
+   334635
+  ],
+  "force": 190656,
+  "energyWeight": 0.001,
+  "forceWeight": 0.0,
+  "frame": {
+   "total": 3.73,
+   "coil": 1.02,
+   "openings": 4.14
+  },
+  "reach": 1.859
+ },
+ {
+  "id": "QH-5-0.13-3.2-e0.01",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1269,
+  "spacing": 0.0558,
+  "length": 2.88,
+  "error": 0.0024189065707310256,
+  "worstError": 0.01161061362431831,
+  "lost": 0.0033333333333333335,
+  "particles": 300,
+  "peak": [
+   0.937,
+   0.03709
+  ],
+  "current": 174720,
+  "energy": [
+   544705,
+   291552
+  ],
+  "force": 173514,
+  "energyWeight": 0.01,
+  "forceWeight": 0.0,
+  "frame": {
+   "total": 3.54,
+   "coil": 1.11,
+   "openings": 3.9
+  },
+  "reach": 1.736
+ },
+ {
+  "id": "QH-5-0.13-3.2-e0.03",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1183,
+  "spacing": 0.053,
+  "length": 2.72,
+  "error": 0.003641250034694273,
+  "worstError": 0.014925640479828532,
+  "lost": 0.0033333333333333335,
+  "particles": 300,
+  "peak": [
+   0.8843,
+   0.03617
+  ],
+  "current": 174707,
+  "energy": [
+   375290,
+   269357
+  ],
+  "force": 162975,
+  "energyWeight": 0.03,
+  "forceWeight": 0.0,
+  "frame": {
+   "total": 3.7,
+   "coil": 1.0,
+   "openings": 3.96
+  },
+  "reach": 1.826
+ },
+ {
+  "id": "QH-5-0.13-3.2-f0.001",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1254,
+  "spacing": 0.0639,
+  "length": 3.2,
+  "error": 0.0013570778649016307,
+  "worstError": 0.007496111416044256,
+  "lost": 0.0,
+  "particles": 300,
+  "peak": [
+   0.9519,
+   0.03608
+  ],
+  "current": 174704,
+  "energy": [
+   857145,
+   346178
+  ],
+  "force": 172484,
+  "energyWeight": 0.0,
+  "forceWeight": 0.001,
+  "frame": {
+   "total": 3.61,
+   "coil": 0.97,
+   "openings": 3.93
+  },
+  "reach": 1.941
+ },
+ {
+  "id": "QH-5-0.13-3.2-f0.01",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1197,
+  "spacing": 0.0772,
+  "length": 3.2,
+  "error": 0.00275303236195159,
+  "worstError": 0.014997044067764257,
+  "lost": 0.0,
+  "particles": 300,
+  "peak": [
+   0.8635,
+   0.03578
+  ],
+  "current": 174648,
+  "energy": [
+   611837,
+   352414
+  ],
+  "force": 154969,
+  "energyWeight": 0.0,
+  "forceWeight": 0.01,
+  "frame": {
+   "total": 2.93,
+   "coil": 1.07,
+   "openings": 3.0
+  },
+  "reach": 1.959
+ },
+ {
+  "id": "QH-5-0.13-3.2-f0.01-w1.75",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1257,
+  "spacing": 0.0641,
+  "length": 3.2,
+  "error": 0.003496604703121294,
+  "worstError": 0.01554347126703858,
+  "lost": 0.013333333333333334,
+  "particles": 300,
+  "peak": [
+   1.0165,
+   0.04701
+  ],
+  "current": 224286,
+  "energy": [
+   289771,
+   592198
+  ],
+  "force": 218092,
+  "reach": 1.75,
+  "energyWeight": 0.0,
+  "forceWeight": 0.01,
+  "reachWanted": 1.75,
+  "frame": {
+   "total": 4.56,
+   "coil": 0.88,
+   "openings": 5.03
   }
+ },
+ {
+  "id": "QH-5-0.13-3.2-f0.01-w1.6",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1212,
+  "spacing": 0.0506,
+  "length": 3.2,
+  "error": 0.003504615228661575,
+  "worstError": 0.01457500768495403,
+  "lost": 0.0033333333333333335,
+  "particles": 300,
+  "peak": [
+   0.7791,
+   0.05594
+  ],
+  "current": 224303,
+  "energy": [
+   79786,
+   584753
+  ],
+  "force": 201943,
+  "reach": 1.6,
+  "energyWeight": 0.0,
+  "forceWeight": 0.01,
+  "reachWanted": 1.6,
+  "frame": {
+   "total": 2.59,
+   "coil": 0.98,
+   "openings": 2.87
+  }
+ },
+ {
+  "id": "QH-5-0.13-3.2-f0.01-w1.5",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1232,
+  "spacing": 0.0568,
+  "length": 3.21,
+  "error": 0.00492675392910057,
+  "worstError": 0.03179972595325219,
+  "lost": 0.2,
+  "particles": 300,
+  "peak": [
+   0.8707,
+   0.04708
+  ],
+  "current": 224333,
+  "energy": [
+   77131,
+   596243
+  ],
+  "force": 211368,
+  "reach": 1.5,
+  "energyWeight": 0.0,
+  "forceWeight": 0.01,
+  "reachWanted": 1.5,
+  "frame": {
+   "total": 3.99,
+   "coil": 0.58,
+   "openings": 4.25
+  }
+ },
+ {
+  "id": "QH-5-0.13-3.2-f0.01-w1.4",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1155,
+  "spacing": 0.0489,
+  "length": 3.22,
+  "error": 0.0091610808871627,
+  "worstError": 0.1057060354545026,
+  "lost": 0.30333333333333334,
+  "particles": 300,
+  "peak": [
+   1.1919,
+   0.04687
+  ],
+  "current": 225138,
+  "energy": [
+   -204088,
+   606808
+  ],
+  "force": 181949,
+  "reach": 1.408,
+  "energyWeight": 0.0,
+  "forceWeight": 0.01,
+  "reachWanted": 1.4
+ },
+ {
+  "id": "QH-5-0.13-3.2-f0.01-w1.7h0.9",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1253,
+  "spacing": 0.0531,
+  "length": 3.22,
+  "error": 0.011706205707082442,
+  "worstError": 0.032301729918045335,
+  "lost": 0.2866666666666667,
+  "particles": 300,
+  "peak": [
+   0.7662,
+   0.0488
+  ],
+  "current": 221132,
+  "energy": [
+   222677,
+   552483
+  ],
+  "force": 181474,
+  "reach": 1.7,
+  "energyWeight": 0.0,
+  "forceWeight": 0.01,
+  "reachWanted": 1.7
+ },
+ {
+  "id": "QH-5-0.13-3.2-f0.01-w1.6h0.9",
+  "shape": "QH",
+  "total": 40,
+  "gap": 0.1241,
+  "spacing": 0.052,
+  "length": 3.21,
+  "error": 0.011745827366119824,
+  "worstError": 0.03520573615131934,
+  "lost": 0.31,
+  "particles": 300,
+  "peak": [
+   0.2345,
+   0.07447
+  ],
+  "current": 221129,
+  "energy": [
+   75353,
+   568639
+  ],
+  "force": 184342,
+  "reach": 1.6,
+  "energyWeight": 0.0,
+  "forceWeight": 0.01,
+  "reachWanted": 1.6
+ },
+ {
+  "id": "QH5-5-0.13-3.6",
+  "shape": "QH5",
+  "total": 40,
+  "gap": 0.1247,
+  "spacing": 0.0574,
+  "length": 3.6,
+  "error": 0.0014103249502757033,
+  "worstError": 0.007211292796991344,
+  "lost": 0.0,
+  "particles": 200,
+  "peak": [
+   1.3169,
+   0.03782
+  ],
+  "current": 170755,
+  "energy": [
+   1139812,
+   356022
+  ],
+  "force": 265198,
+  "reach": 1.841,
+  "energyWeight": 0.0,
+  "forceWeight": 0.0,
+  "frame": {
+   "total": 4.15,
+   "coil": 0.63,
+   "openings": 4.82
+  },
+  "lostFrom": "equilibrium (alphas_eq.py)"
+ },
+ {
+  "id": "QH5-6-0.13-3.6",
+  "shape": "QH5",
+  "total": 48,
+  "gap": 0.1246,
+  "spacing": 0.058,
+  "length": 3.6,
+  "error": 0.0012865014883127672,
+  "worstError": 0.006362533820040422,
+  "lost": 0.0,
+  "particles": 200,
+  "peak": [
+   1.1087,
+   0.03729
+  ],
+  "current": 182334,
+  "energy": [
+   1181511,
+   324912
+  ],
+  "force": 215739,
+  "reach": 1.818,
+  "energyWeight": 0.0,
+  "forceWeight": 0.0,
+  "frame": {
+   "total": 3.94,
+   "coil": 0.89,
+   "openings": 4.66
+  },
+  "lostFrom": "equilibrium (alphas_eq.py)"
+ },
+ {
+  "id": "QH5-5-0.13-3.6-f0.01",
+  "shape": "QH5",
+  "total": 40,
+  "gap": 0.1202,
+  "spacing": 0.06,
+  "length": 3.6,
+  "error": 0.002382691038637518,
+  "worstError": 0.011332953353013426,
+  "lost": 0.0,
+  "particles": 200,
+  "peak": [
+   0.9098,
+   0.03608
+  ],
+  "current": 170734,
+  "energy": [
+   916870,
+   361719
+  ],
+  "force": 167190,
+  "reach": 1.919,
+  "energyWeight": 0.0,
+  "forceWeight": 0.01,
+  "frame": {
+   "total": 4.24,
+   "coil": 0.79,
+   "openings": 4.81
+  },
+  "lostFrom": "equilibrium (alphas_eq.py)"
+ },
+ {
+  "id": "QH5-6-0.13-3.6-f0.01",
+  "shape": "QH5",
+  "total": 48,
+  "gap": 0.1194,
+  "spacing": 0.0587,
+  "length": 3.6,
+  "error": 0.0027333318809359426,
+  "worstError": 0.013515951014545242,
+  "lost": 0.0,
+  "particles": 200,
+  "peak": [
+   0.863,
+   0.03685
+  ],
+  "current": 182268,
+  "energy": [
+   935880,
+   335124
+  ],
+  "force": 163571,
+  "reach": 1.797,
+  "energyWeight": 0.0,
+  "forceWeight": 0.01,
+  "frame": {
+   "total": 3.11,
+   "coil": 0.98,
+   "openings": 3.35
+  },
+  "lostFrom": "equilibrium (alphas_eq.py)"
  }
 ]

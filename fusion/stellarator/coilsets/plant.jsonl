@@ -1,0 +1,24 @@
+{"id":"QH-5-0.13-3.2","widest":30,"chance":0.207,"width":29.65,"design":{"R":11.46,"B":5.705,"n":1.802,"T":8.697,"breed":0.154,"be":0.024,"shield":0.4538},"chanceWithMoreSteel":0.01}
+{"id":"QH-5-0.13-3.2","widest":40,"chance":0.699,"width":38.4,"design":{"R":14.98,"B":5.608,"n":1.93,"T":6.244,"breed":0.2251,"be":0.03281,"shield":0.4826},"chanceWithMoreSteel":0.105}
+{"id":"QH-5-0.13-3.2-r","widest":30,"chance":0.25,"width":29.97,"design":{"R":11.59,"B":5.627,"n":2.095,"T":8.743,"breed":0.1694,"be":0.0286,"shield":0.4452},"chanceWithMoreSteel":0.018}
+{"id":"QH-5-0.13-3.2-r","widest":40,"chance":0.704,"width":38.4,"design":{"R":14.98,"B":5.608,"n":1.93,"T":6.244,"breed":0.2251,"be":0.03281,"shield":0.4826},"chanceWithMoreSteel":0.112}
+{"id":"QH-5-0.13-3.2-e0.001","widest":30,"chance":0.257,"width":29.83,"design":{"R":11.49,"B":5.817,"n":1.766,"T":7.635,"breed":0.2192,"be":0.02646,"shield":0.4401},"chanceWithMoreSteel":0.01}
+{"id":"QH-5-0.13-3.2-e0.001","widest":40,"chance":0.797,"width":39.68,"design":{"R":15.54,"B":5.512,"n":2.007,"T":7.241,"breed":0.2527,"be":0.02748,"shield":0.4498},"chanceWithMoreSteel":0.207}
+{"id":"QH-5-0.13-3.2-e0.01","widest":30,"chance":0.148,"width":29.25,"design":{"R":11.26,"B":5.727,"n":1.6,"T":9.785,"breed":0.3091,"be":0.01047,"shield":0.4016},"chanceWithMoreSteel":0.009}
+{"id":"QH-5-0.13-3.2-e0.01","widest":40,"chance":0.815,"width":39.91,"design":{"R":15.68,"B":5.482,"n":1.537,"T":7.198,"breed":0.2545,"be":0.02284,"shield":0.4496},"chanceWithMoreSteel":0.23}
+{"id":"QH-5-0.13-3.2-e0.03","widest":30,"chance":0.194,"width":29.88,"design":{"R":11.52,"B":5.633,"n":1.89,"T":8.551,"breed":0.3453,"be":0.01197,"shield":0.3894},"chanceWithMoreSteel":0.01}
+{"id":"QH-5-0.13-3.2-e0.03","widest":40,"chance":0.772,"width":39.85,"design":{"R":15.7,"B":5.452,"n":1.614,"T":5.59,"breed":0.2413,"be":0.02121,"shield":0.4397},"chanceWithMoreSteel":0.191}
+{"id":"QH-5-0.13-3.2-f0.001","widest":30,"chance":0.427,"width":29.52,"design":{"R":11.31,"B":5.981,"n":1.855,"T":7.544,"breed":0.1992,"be":0.02745,"shield":0.5105},"chanceWithMoreSteel":0.069}
+{"id":"QH-5-0.13-3.2-f0.001","widest":40,"chance":0.863,"width":38.66,"design":{"R":15.1,"B":5.819,"n":2.374,"T":5.576,"breed":0.217,"be":0.02289,"shield":0.4744},"chanceWithMoreSteel":0.308}
+{"id":"QH-5-0.13-3.2-f0.01","widest":30,"chance":0.874,"width":29.39,"design":{"R":11.24,"B":7.334,"n":3.216,"T":7.459,"breed":0.1387,"be":0.03212,"shield":0.4943},"chanceWithMoreSteel":0.336}
+{"id":"QH-5-0.13-3.2-f0.01","widest":40,"chance":0.955,"width":35.66,"design":{"R":13.8,"B":7.052,"n":2.233,"T":6.549,"breed":0.2315,"be":0.0232,"shield":0.437},"chanceWithMoreSteel":0.558}
+{"id":"QH-5-0.13-3.2-f0.01-w1.6","widest":40,"chance":0,"width":41.64,"note":"no design within this width passed"}
+{"id":"QH-5-0.13-3.2-f0.01-w1.6","widest":45,"chance":0,"width":45.26,"note":"no design within this width passed"}
+{"id":"QH-5-0.13-3.2-f0.01-w1.6","widest":50,"chance":0.226,"width":49.78,"design":{"R":14.95,"B":4.577,"n":1.265,"T":5.419,"breed":0.5139,"be":0.0296,"shield":0.3109},"chanceWithMoreSteel":0.013}
+{"id":"QH-5-0.13-3.2-f0.01-w1.6","widest":55,"chance":0.382,"width":54.98,"design":{"R":16.52,"B":4.485,"n":1.072,"T":4.87,"breed":0.5725,"be":0.03095,"shield":0.3794},"chanceWithMoreSteel":0.045}
+{"id":"QH-5-0.13-3.2-f0.01-w1.6","widest":60,"chance":0.541,"width":59.63,"design":{"R":17.92,"B":4.456,"n":1.542,"T":5.215,"breed":0.5343,"be":0.02519,"shield":0.4161},"chanceWithMoreSteel":0.091}
+{"id":"QH-5-0.13-3.2-f0.01-w1.75","widest":40,"chance":0,"width":41.96,"note":"no design within this width passed"}
+{"id":"QH-5-0.13-3.2-f0.01-w1.75","widest":45,"chance":0.371,"width":44.67,"design":{"R":12.27,"B":5.456,"n":1.776,"T":6.017,"breed":0.5061,"be":0.03399,"shield":0.3562},"chanceWithMoreSteel":0.058}
+{"id":"QH-5-0.13-3.2-f0.01-w1.75","widest":50,"chance":0.573,"width":49.72,"design":{"R":13.66,"B":5.506,"n":1.749,"T":4.997,"breed":0.5735,"be":0.02911,"shield":0.4168},"chanceWithMoreSteel":0.096}
+{"id":"QH-5-0.13-3.2-f0.01-w1.75","widest":55,"chance":0.694,"width":53.16,"design":{"R":14.61,"B":5.366,"n":1.725,"T":4.829,"breed":0.5741,"be":0.03229,"shield":0.3882},"chanceWithMoreSteel":0.19}
+{"id":"QH-5-0.13-3.2-f0.01-w1.75","widest":60,"chance":0.838,"width":59.32,"design":{"R":16.31,"B":5.268,"n":1.876,"T":5.576,"breed":0.5659,"be":0.01953,"shield":0.4927},"chanceWithMoreSteel":0.313}

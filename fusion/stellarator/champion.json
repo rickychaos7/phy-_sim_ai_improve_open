@@ -1,14 +1,19 @@
 {
- "magnet": "QH-5-0.13-3.2",
+ "magnet": "QH-5-0.13-3.2-f0.01",
  "design": {
-  "R": 15.58,
-  "B": 5.439,
-  "n": 1.953,
-  "T": 6.482,
-  "breed": 0.2258,
-  "be": 0.02189,
-  "shield": 0.4364
+  "R": 13.8,
+  "B": 7.052,
+  "n": 2.233,
+  "T": 6.549,
+  "breed": 0.2315,
+  "be": 0.0232,
+  "shield": 0.437
  },
- "chance": 0.76,
- "widest": 40
+ "chance": 0.955,
+ "widest": 60,
+ "checks": {
+  "mercier_stable": false,
+  "mercier": "The QH plasma shape fails the Mercier test at 2-5% pressure on the whole radius (DESC, Dec 24; stability.jsonl). The chance above assumes a stable plasma.",
+  "coil_build_tolerance": "About 1 cm on this 13.8 m ring: 14 mm random errors lose up to 1% of fast helium in 0.01 s, 28 mm lose 3-4% (errors.py, coilsets/errors.jsonl)."
+ }
 }

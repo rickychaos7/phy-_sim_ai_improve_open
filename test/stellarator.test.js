@@ -14,7 +14,61 @@ test('the best stellarator passes, and its published chance is repeatable', () =
 test('leaky magnets and weak steel are refused', () => {
   assert.ok(!analyse(best.design, { ...magnet, lost: 0.2 }).works); assert.ok(!analyse(best.design, magnet, { steel: 6 }).works);
 });
+test('magnet sets optimised for less stored energy store less, and the steel stress test bites', () => {
+  const low = sets.filter(m => m.energyWeight > 0);
+  assert.ok(low.length > 0, 'low-energy sets are listed');
+  const parent = sets.find(m => m.id === 'QH-5-0.13-3.2-r'), at = (m, r) => m.energy[0] - m.energy[1] * Math.log(r);
+  for (const m of low) assert.ok(at(m, 0.03) < at(parent, 0.03), `${m.id} stores less than the set it started from`);
+  assert.ok(chance(best.design, magnet, rng(3), 300, 1.5) < chance(best.design, magnet, rng(3), 300), 'more steel lowers the chance');
+});
 test('magnet steel is never less than the calculated minimum', () => {
   const r = analyse(best.design, magnet), [least, bending] = r.steelTonnes;
-  near(least, 3.54 * r.energy / 660e6 * 7.8, 0.001, 'tonnes'); assert.ok(least > r.energy / 660e6 * 7.8 && bending === 2 * least);
+  near(least, magnet.frame.total * r.energy / 660e6 * 7.8, 0.001, 'tonnes'); assert.ok(least > r.energy / 660e6 * 7.8 && bending === 2 * least);
+});
+test('width includes how far the magnets swing out', () => {
+  const r = analyse(best.design, magnet), coils = read('shapes.json').coils[magnet.id]; let far = 0;
+  for (const c of coils) for (let i = 0; i < c.length; i += 3) far = Math.max(far, Math.hypot(c[i], c[i + 1]));
+  assert.ok(r.width >= 2 * far * best.design.R);
+});
+test('every magnet set lists how far its coils swing out, matching its saved coil shapes', () => {
+  const coils = read('shapes.json').coils;
+  for (const m of sets) {
+    if (!coils[m.id]) continue; let far = 0;
+    for (const c of coils[m.id]) for (let i = 0; i < c.length; i += 3) far = Math.max(far, Math.hypot(c[i], c[i + 1]));
+    assert.ok(m.reach >= far - 0.002 && m.reach <= far + 0.02, `${m.id}: reach ${m.reach} vs coil points ${far}`);
+  }
+});
+test('the full-pressure plasma shape (QH5) has its own size and twist, and still faces the 4% pressure limit', async () => {
+  const { SHAPE, SLIMITS } = await import('../fusion/stellarator/plant.js');
+  const full = sets.filter(m => m.shape === 'QH5');
+  assert.ok(full.length > 0 && SHAPE.QH5, 'full-pressure sets are listed with a shape');
+  assert.ok(full.every(m => m.lost >= 0 && m.lost <= 1 && m.particles > 0), 'fast-helium loss measured for each');
+  assert.equal(SLIMITS.beta, 4);
+  const d = { R: 14, B: 5, n: 1.5, T: 8, breed: 0.4, be: 0.03, shield: 0.4 }, m = full[0];
+  near(analyse(d, m).a, 14 / 6.55, 1e-9, 'minor radius');
+  assert.ok(analyse(d, m).volume > analyse(d, { ...m, shape: 'QH' }).volume, 'fatter plasma than QH at the same ring size');
+});
+
+test('the published stellarator carries its stability result, and it matches the DESC runs', () => {
+  const runs = readFileSync(new URL('../fusion/stellarator/stability.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+  const qh = runs.filter(r => r.wout.includes('LandremanPaul2021_QH') && r.res && Math.abs(r.beta - 0.04) < 0.003);
+  assert.ok(qh.length >= 3, 'DESC solved the champion plasma shape at 4% pressure');
+  const stable = qh.every(r => r.unstable_share === 0);
+  assert.equal(best.checks.mercier_stable, stable, 'champion.json reports the Mercier result honestly');
+  const w7x = runs.find(r => r.wout.includes('W7-X') && r.vmec_DMerc);
+  assert.ok(w7x.D_Mercier.every(x => x > 0), 'W7-X, built to pass, passes');
+});
+
+test('a reshaped plasma counts as stable only when a finer DESC run and VMEC++ both agree', () => {
+  const rows = readFileSync(new URL('../fusion/stellarator/stable_qh.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+  const runs = rows.filter(r => r.name), checks = rows.filter(r => r.check);
+  assert.ok(runs.length >= 2 && checks.length >= 2, 'optimisation runs and independent checks recorded');
+  for (const r of runs) {
+    assert.equal(r.before.unstable_share, 1, 'the starting QH shape fails everywhere');
+    assert.ok(Math.abs(r.after.beta - 0.04) < 0.002, 'compared at the same 4% pressure');
+    const mine = checks.filter(c => c.check === r.name), confirmed = mine.some(c => c.code === 'DESC' && c.res >= 10 && c.unstable_share === 0) && mine.some(c => c.code === 'VMEC++' && c.unstable_share === 0);
+    const claim = readFileSync(new URL('../fusion/stellarator/README.md', import.meta.url), 'utf8').includes(`${r.name}: confirmed stable`);
+    assert.equal(claim, confirmed, `${r.name}: README claims stability only if both checks pass`);
+  }
+  assert.equal(best.checks.mercier_stable, false, 'no coils have been made for a confirmed shape yet, so the champion keeps its warning');
 });
