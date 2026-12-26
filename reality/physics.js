@@ -113,7 +113,7 @@ export const PHYSICS = [
   { topic: 'Heat', name: 'Heat made by a skidding box', unit: 'J', limit: 0.01, run: (R, m) => [[skid(R, m), 180]] },
   { topic: 'Heat', name: 'Heat creeping along a copper bar', unit: '°C of warming', limit: 0.08, run: rod },
   { topic: 'Heat', name: 'Middle of a hot ball cooled from outside', unit: 'share of the starting difference', limit: 0.01, run: ballCooling },
-  { topic: 'Heat', name: 'Middle and average of hot boxes cooled from outside', unit: 'share of the starting difference', limit: 0.05, run: boxCooling },
+  { topic: 'Heat', name: 'Middle and average of hot boxes cooled from outside', unit: 'share of the starting difference', limit: 0.03, run: boxCooling },
   { topic: 'Water', name: 'Collapsing wall of water', unit: 'x √(g x height)', measured: true, limit: 0.25, run: (R, m) => [[dam(R, m), 1.47]] },
   { topic: 'Water', name: 'How deep floating blocks sit', unit: 'm', limit: 0.08, run: (R, m) => [300, 600, 850].map(d => afloat(R, m, d)) },
   { topic: 'Water', name: 'Water rocking in a tank', unit: 's', limit: 0.05, run: (R, m) => [slosh(R, m)] },
