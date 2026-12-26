@@ -58,3 +58,17 @@ test('the published stellarator carries its stability result, and it matches the
   const w7x = runs.find(r => r.wout.includes('W7-X') && r.vmec_DMerc);
   assert.ok(w7x.D_Mercier.every(x => x > 0), 'W7-X, built to pass, passes');
 });
+
+test('a reshaped plasma counts as stable only when a finer DESC run and VMEC++ both agree', () => {
+  const rows = readFileSync(new URL('../fusion/stellarator/stable_qh.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+  const runs = rows.filter(r => r.name), checks = rows.filter(r => r.check);
+  assert.ok(runs.length >= 2 && checks.length >= 2, 'optimisation runs and independent checks recorded');
+  for (const r of runs) {
+    assert.equal(r.before.unstable_share, 1, 'the starting QH shape fails everywhere');
+    assert.ok(Math.abs(r.after.beta - 0.04) < 0.002, 'compared at the same 4% pressure');
+    const mine = checks.filter(c => c.check === r.name), confirmed = mine.some(c => c.code === 'DESC' && c.res >= 10 && c.unstable_share === 0) && mine.some(c => c.code === 'VMEC++' && c.unstable_share === 0);
+    const claim = readFileSync(new URL('../fusion/stellarator/README.md', import.meta.url), 'utf8').includes(`${r.name}: confirmed stable`);
+    assert.equal(claim, confirmed, `${r.name}: README claims stability only if both checks pass`);
+  }
+  assert.equal(best.checks.mercier_stable, false, 'no coils have been made for a confirmed shape yet, so the champion keeps its warning');
+});
