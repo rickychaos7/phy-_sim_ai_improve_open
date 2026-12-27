@@ -59,6 +59,14 @@ test('the published stellarator carries its stability result, and it matches the
   assert.ok(w7x.D_Mercier.every(x => x > 0), 'W7-X, built to pass, passes');
 });
 
+test('the champion reports its ballooning result, and the ballooning runs pass their own sanity checks', () => {
+  const runs = readFileSync(new URL('../fusion/stellarator/ballooning.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+  const vacuum = runs.find(r => r.beta === 0), qh = runs.find(r => (r.file || '').includes('LandremanPaul2021_QH') && Math.abs(r.beta - 0.04) < 0.002);
+  assert.ok(vacuum && vacuum.max_lambda.every(l => l < 0), 'with no pressure nothing drives ballooning, so every surface is stable');
+  assert.ok(qh, 'the champion plasma shape was tested at 4% pressure');
+  assert.equal(best.checks.ballooning_stable, qh.unstable.length === 0, 'champion.json reports the ballooning result honestly');
+});
+
 test('a reshaped plasma counts as stable only when a finer DESC run and VMEC++ both agree', () => {
   const rows = readFileSync(new URL('../fusion/stellarator/stable_qh.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
   const runs = rows.filter(r => r.name), checks = rows.filter(r => r.check);

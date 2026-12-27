@@ -4,6 +4,8 @@ A stellarator shapes its magnets so the field alone holds the plasma. No large c
 
 > **Warning (Dec 24, 2026):** the plasma shapes behind all our magnet sets fail the Mercier stability test at plant pressure (see "Stability at full pressure" below). Every chance of working on this page assumes a stable plasma.
 >
+> **Update (Dec 26):** they also fail the ballooning test at 4% pressure on every surface. The reshaped plasma below is stable to ballooning in its middle but not its outer third. See "Ballooning" below.
+>
 > **Update (Dec 25):** reshaping the plasma can fix most of this. A reshaped QH plasma passes the test from 15% of the radius outward in two independent codes at 4% pressure, with its quasi-symmetry slightly *better*. No magnets have been made for it yet. See "Reshaping the plasma to pass" below.
 
 ## Correction: the plants are wider than we said (Dec 21, 2026)
@@ -173,9 +175,31 @@ What this does and does not show:
 - Fast-helium losses in this new shape have not been followed. Only the symmetry error, which usually tracks them, is known.
 - The plant model and `champion.json` are unchanged: the champion's magnets were made for the old shape. **Next:** design magnets for `qh_r8` with `coils.py`, follow fast helium in it, and add DESC's ballooning test.
 
+## Ballooning: the second stability test (Dec 26, 2026)
+
+Focus step 4 continued. Mercier (above) asks about ripples spread round a whole surface. **Ballooning** modes are ripples stretched along the field lines that bulge out where the field line curves the wrong way, driven by how steeply the pressure falls. `ballooning.py` uses DESC's ideal-ballooning solver (method of Gaur and colleagues, [doi:10.1017/S0022377823000107](https://doi.org/10.1017/S0022377823000107), as cited in DESC's source; the paper itself was not opened): on each surface it follows 16 field lines for 3 turns and reports the largest growth number, lambda. **Above zero means unstable.** Pressure 4%, no plasma current.
+
+| Plasma | Equilibrium from | Unstable surfaces (of 8, from 20% to 90% of the radius) | Largest lambda |
+|---|---|---|---|
+| Landreman-Paul QH with no pressure (sanity check) | VMEC (published file) | none | below zero everywhere, as it must be |
+| Landreman-Paul QH, the shape behind our champion magnets | DESC, resolution 8 | **all 8** | 0.034 (edge), 0.004 (middle) |
+| Reshaped `qh_r8` (passes Mercier, Dec 25) | DESC, resolution 8 | 3: at 70, 80, 90% | 0.0057 (edge); middle stable |
+| | VMEC++ (second equilibrium code) | 3: at 40, 50 and 90% (the 40 and 50% ones barely: 0.0001 to 0.0003) | 0.13 (edge) |
+| W7-X at 4.5% (published, built for stability) | VMEC (published file) | 6: from 40% outward | 0.038 (edge) |
+
+Checks: with no pressure every surface is stable; **not yet repeated at finer resolution** (resolution 10 ran out of memory twice on this 8 GB machine, and a third try was still solving after 30 minutes), so the `qh_r8` verdicts are not confirmed the way Mercier was; following the field lines for 5 turns instead of 3, or with twice as many points, moves lambda by under 3% at the unstable surfaces and changes no verdict; splitting the field lines into groups (to fit in memory) gives the same numbers.
+
+What this says:
+- **The champion's plasma shape fails ballooning too**, on the whole radius, as it failed Mercier. `champion.json` now carries both warnings.
+- **Reshaping for Mercier also helped ballooning a lot**: the middle of `qh_r8` is stable in DESC, and the growth at the edge is about 6 times smaller than the original's. Ricardo's idea (shape decides stability) holds up here, but only partly: the outer third is still unstable in DESC, and the two equilibrium codes disagree on which inner surfaces are marginal.
+- **A warning about the yardstick:** run the same way, W7-X, which was designed to be stable near this pressure, also comes out ballooning-unstable from 40% of the radius outward. Either W7-X really is ballooning-unstable there in the ideal-MHD sense (ideal ballooning is a strict test, and real plasmas often survive past it), or reading a VMEC file into DESC is not accurate enough near the edge. We have not settled which. So these numbers are best used to compare shapes with each other, not as a pass mark.
+- Ballooning instability is also what feeds the kinetic-ballooning turbulence in the Breakthrough watch (Wright and Faber), so a shape with less ballooning drive should also be better for turbulence. Not tested.
+
+Not checked by a separate ballooning code (COBRAVMEC or similar is not installed); the second check here is only a second equilibrium code. The plant model is unchanged. **Next:** reshape `qh_r8` again with DESC's ballooning objective added at 70 to 90% of the radius, keeping Mercier and quasi-symmetry; then design magnets for the result.
+
 ## What is not tested
 
-- Ballooning and global stability. The Mercier test (Dec 24) is failed by both published QH plasma shapes at plant pressure; a reshaped one passes from 15% of the radius outward (Dec 25) but has no magnets yet. The 4% pressure limit is still assumed for all.
+- Global (kink) stability. The Mercier test (Dec 24) is failed by both published QH plasma shapes at plant pressure; a reshaped one passes from 15% of the radius outward (Dec 25) but has no magnets yet. Ballooning (Dec 26): the champion's shape fails everywhere, the reshaped one in its outer third. The 4% pressure limit is still assumed for all.
 - Turbulence. Confinement uses the ISS04 fit to past stellarators.
 - Buckling, gravity, cooling shrinkage, welds and fatigue in the steel, and how far the whole ring moves.
 - Magnetic islands from coil errors, coil current errors, the exhaust, and openings for pipes and maintenance. (Coil shape and placement errors: Dec 24.)
@@ -184,6 +208,7 @@ What this does and does not show:
 ## Files
 
 - `coils.py`, `scan.py` design magnets (`rmax` limits how far coils swing out, `hold_field` keeps the plasma field strong; `test_coils.py` checks both); `tradeoff.py` re-shapes a set for less energy or force; `add.py` puts new sets into `magnets.json`; `search.js` finds the best chance per width (`node fusion/stellarator/search.js id 30,40 300 1.5`); `alphas.py`, `test_all.py` follow fast helium in the coils' field, `alphas_eq.py` in a full-pressure equilibrium; `peak.py` finds the field at the magnets; `energy.py` the stored energy; `frame.py` the steel; `collect.py` gathers it into `magnets.json` and `shapes.json`. Set `SIMSOPT_FILES` to SIMSOPT's `tests/test_files` folder (and `COILSETS` for `energy.py`). Full-pressure shapes (`coils.FULL_PRESSURE`) also need the `virtual_casing` package, and `alphas_eq.py` needs `booz_xform`. `collect.py` still has paths from the first machine; the first 17 sets were not saved.
+- `ballooning.py` runs DESC's ideal-ballooning test (results in `ballooning.jsonl`; `ballooning_qh4.py` solves the champion's shape at 4% for it).
 - `stability.py` runs the Mercier test with DESC (`test_stability.py` checks it against VMEC); `stable_qh.py` reshapes a QH plasma to pass it and re-checks at finer resolution, `vmec_check.py` repeats the test in VMEC++ (results in `stable_qh.jsonl`); `errors.py` builds the coils slightly wrong at random (results in `coilsets/errors.jsonl`).
 - `cad.py` saves the best design as STEP files for Onshape or SolidWorks (needs cadquery).
 - `plant.js` is the whole-plant estimate. On PROCESS's own stellarator example it gives 2,768 MW of fusion (PROCESS: 2,973), 2.95 s confinement (3.04) and 4.08% pressure (4.00).
