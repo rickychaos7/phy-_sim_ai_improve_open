@@ -186,7 +186,7 @@
   "name": "Middle and average of hot boxes cooled from outside",
   "unit": "share of the starting difference",
   "measured": false,
-  "limit": 0.05,
+  "limit": 0.03,
   "pairs": [
    [
     0.9701,
@@ -360,6 +360,150 @@
    ]
   ],
   "error": 0.0435
+ },
+ {
+  "topic": "Magnets",
+  "name": "Magnet dropped through a coil: time between the voltage peaks",
+  "unit": "ms",
+  "measured": true,
+  "limit": 0.02,
+  "pairs": [
+   [
+    11.63,
+    11.5
+   ],
+   [
+    11.68,
+    11.8
+   ],
+   [
+    9.503,
+    9.41
+   ],
+   [
+    9.539,
+    9.59
+   ],
+   [
+    8.229,
+    8.23
+   ],
+   [
+    8.261,
+    8.34
+   ],
+   [
+    7.362,
+    7.29
+   ],
+   [
+    7.389,
+    7.34
+   ],
+   [
+    6.721,
+    6.77
+   ],
+   [
+    6.746,
+    6.69
+   ],
+   [
+    6.225,
+    6.08
+   ],
+   [
+    6.248,
+    6.27
+   ],
+   [
+    5.823,
+    5.75
+   ],
+   [
+    5.844,
+    5.88
+   ],
+   [
+    5.492,
+    5.42
+   ],
+   [
+    5.512,
+    5.46
+   ]
+  ],
+  "error": 0.0093
+ },
+ {
+  "topic": "Magnets",
+  "name": "Magnet dropped through a coil: peak-to-peak voltage (strength fitted on one drop)",
+  "unit": "V",
+  "measured": true,
+  "limit": 0.025,
+  "pairs": [
+   [
+    0.4474,
+    0.447
+   ],
+   [
+    0.8791,
+    0.905
+   ],
+   [
+    0.5482,
+    0.552
+   ],
+   [
+    1.077,
+    1.09
+   ],
+   [
+    1.244,
+    1.26
+   ],
+   [
+    0.7078,
+    0.712
+   ],
+   [
+    1.391,
+    1.44
+   ],
+   [
+    0.7754,
+    0.775
+   ],
+   [
+    1.523,
+    1.57
+   ],
+   [
+    0.8374,
+    0.839
+   ],
+   [
+    1.645,
+    1.68
+   ],
+   [
+    0.8952,
+    0.892
+   ],
+   [
+    1.759,
+    1.82
+   ],
+   [
+    0.9494,
+    0.948
+   ],
+   [
+    1.865,
+    1.93
+   ]
+  ],
+  "error": 0.0151
  },
  {
   "topic": "Magnets",

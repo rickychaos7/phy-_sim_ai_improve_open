@@ -80,6 +80,25 @@ function bottle(R, m) { // widest angle, in degrees, at which a charged particle
   for (let i = 0; i < 6; i++) { const mid = (lo + hi) / 2, p = mid * Math.PI / 180; M.ions = []; const q = M.ion({ pos: [0, 0, 0], vel: [50 * Math.sin(p), 50 * Math.cos(p), 0], charge: 2e4, mass: 1 }); let out = false; for (let k = 0; k < 60 && !out; k++) { M.fly(1 / 480); out = Math.abs(q.x[1]) > 1.05; } out ? lo = mid : hi = mid; }
   w.free(); return [(lo + hi) / 2, real];
 }
+// A disc-shaped stack: a cylinder magnet 15 mm across and 15 mm long dropped from rest down a plastic tube through a
+// flat coil of thin wire (0.25 mm), 20 turns in one layer or 40 in two, wound on a 24 mm spool; the voltage is read
+// without drawing current. Returns peak-to-peak voltage (per tesla of the magnet's strength) and ms between the peaks.
+export function coilDrop(R, m, turnsN, h, g = 9.76, resolution = 20) {
+  const w = new SimWorld(R, m, { gravity: g }), M = new Magnets(w); M.resolution = resolution; const turns = [], wd = 0.00025, a = 0.0075;
+  for (let k = 0; k < turnsN; k++) { const layer = Math.floor(k / 20), i = k % 20; turns.push(M.coil({ pos: [0, (i - 9.5) * wd, 0], radius: 0.012 + (layer + 0.5) * wd, resistance: Infinity })); }
+  const b = w.add({ size: V(a, a, a), pos: V(0, h, 0), mass: 0.02 }), k = M.magnet(b, 1); k.cylinder = { a, b: a }; k.total = Math.PI * a * a * 2 * a / MU0;
+  const tr = []; let t = 0; w.systems.push({ after(dt) { t += dt; tr.push([t - dt / 2, turns.reduce((s, c) => s + c.emf, 0)]); } });
+  while (b.translation().y > -0.05) w.frame(); w.free();
+  const peak = sign => { let j = 1; for (let i = 2; i < tr.length - 1; i++) if (sign * tr[i][1] > sign * tr[j][1]) j = i; const [p, c, n] = [tr[j - 1], tr[j], tr[j + 1]], den = p[1] - 2 * c[1] + n[1], s = den ? 0.5 * (p[1] - n[1]) / den : 0; return [c[1] - 0.25 * (p[1] - n[1]) * s, c[0] + s * (s > 0 ? n[0] - c[0] : c[0] - p[0])]; };
+  const hi = peak(1), lo = peak(-1); return { volts: hi[0] - lo[0], ms: Math.abs(hi[1] - lo[1]) * 1000 };
+}
+// Table 1 of Hessel, Freschi and dos Santos, Rev. Bras. Ens. Fis. 37, 1506 (2015): drop height in cm, then for the
+// 20-turn and the 40-turn coil the ms between the peaks and the peak-to-peak volts.
+const DROP = [[10, 11.5, 0.447, 11.8, 0.905], [15, 9.41, 0.552, 9.59, 1.09], [20, 8.23, 0.633, 8.34, 1.26], [25, 7.29, 0.712, 7.34, 1.44], [30, 6.77, 0.775, 6.69, 1.57], [35, 6.08, 0.839, 6.27, 1.68], [40, 5.75, 0.892, 5.88, 1.82], [45, 5.42, 0.948, 5.46, 1.93]];
+// The magnet's strength is not given in the paper, so it is fitted to one drop (20 turns, 20 cm) and the other 15 are the test.
+function dropVolts(R, m) { const runs = DROP.map(([h, , v20, , v40]) => [coilDrop(R, m, 20, h / 100).volts, v20, coilDrop(R, m, 40, h / 100).volts, v40]); const Br = runs[2][1] / runs[2][0];
+  return runs.flatMap(([a, v20, b, v40], i) => i === 2 ? [[b * Br, v40]] : [[a * Br, v20], [b * Br, v40]]); }
+function dropTimes(R, m) { return DROP.flatMap(([h, t20, , t40]) => [[coilDrop(R, m, 20, h / 100).ms, t20], [coilDrop(R, m, 40, h / 100).ms, t40]]); }
 
 // Exact answers for a body cooled through its surface with a fixed heat-transfer coefficient (Carslaw and
 // Jaeger, Conduction of Heat in Solids, 1959, sections 3.11 and 9.4): share of the starting temperature
@@ -119,6 +138,8 @@ export const PHYSICS = [
   { topic: 'Water', name: 'Water rocking in a tank', unit: 's', limit: 0.05, run: (R, m) => [slosh(R, m)] },
   { topic: 'Moving air', name: 'Wind on a cube, edge first', unit: 'drag coefficient', measured: true, limit: 0.1, run: (R, m) => [[edge(R, m), 0.80]] },
   { topic: 'Magnets', name: 'Magnets falling in a copper pipe', unit: 'm/s', measured: true, limit: 0.08, run: (R, m) => PIPE.map(p => [pipe(R, m, p), p[3]]) },
+  { topic: 'Magnets', name: 'Magnet dropped through a coil: time between the voltage peaks', unit: 'ms', measured: true, limit: 0.02, run: dropTimes },
+  { topic: 'Magnets', name: 'Magnet dropped through a coil: peak-to-peak voltage (strength fitted on one drop)', unit: 'V', measured: true, limit: 0.025, run: dropVolts },
   { topic: 'Magnets', name: 'Magnet floating above a magnet', unit: 'm', limit: 0.01, run: (R, m) => [hover(R, m)] },
   { topic: 'Magnets', name: 'Escape angle of a magnetic bottle', unit: '°', limit: 0.05, run: (R, m) => [bottle(R, m)] },
 ];
