@@ -19,3 +19,29 @@ export function hotSteel(T) {
   const a = HOT[i - 1], b = HOT[i], f = (T - a[0]) / (b[0] - a[0]);
   return { strength: a[1] + f * (b[1] - a[1]), stiffness: a[2] + f * (b[2] - a[2]) };
 }
+
+// Heat makes things longer. expansion(material, T) is the thermal strain: how much longer a piece is at T °C than
+// at 20 °C (0.001 = 0.1% longer). Only materials with a looked-up law expand; the others return 0.
+// Steel: EN 1993-1-2, section 3.4.1.1 (as implemented in COMSOL's 'fire effects, thermal elongation' model), 20 to
+// 1200 °C, including the flat step from 750 to 860 °C where steel changes its crystal form. Below 20 °C the same
+// formula is simply carried on: no measured low-temperature data for structural steel was opened, so cooling
+// shrinkage of steel is an assumption (PHYSICS.md).
+// Copper: the NIST cryogenic materials fit for OFHC copper (trc.nist.gov/cryogenics), valid 4 to 300 K, curve-fit
+// error 10% below 50 K and 5% above; integrated from 20 °C. Above 300 K its value at 300 K is kept (assumed).
+const NIST_CU = [-17.9081289, 67.131914, -118.809316, 109.9845997, -53.8696089, 13.30247491, -1.30843441];
+export const copperAlpha = K => { const x = Math.log10(Math.min(300, Math.max(4, K))); return 1e-6 * 10 ** NIST_CU.reduce((s, c, i) => s + c * x ** i, 0); };
+const CU = (() => { // strain at every whole kelvin from 0 to 300, from 293.15 K, by the trapezoid rule on 0.01 K steps
+  const t = new Float64Array(301), at = K => { let s = 0; const n = Math.max(1, Math.round(Math.abs(K - 293.15) * 100)), d = (K - 293.15) / n; for (let i = 0; i < n; i++) s += (copperAlpha(293.15 + d * i) + copperAlpha(293.15 + d * (i + 1))) / 2 * d; return s; };
+  for (let K = 0; K <= 300; K++) t[K] = at(K); return t;
+})();
+export function expansion(material, T) {
+  if (material === 'steel' || material === 'spring') {
+    if (T <= 750) return 1.2e-5 * T + 0.4e-8 * T * T - 2.416e-4;
+    return T <= 860 ? 1.1e-2 : 2e-5 * T - 6.2e-3;
+  }
+  if (material === 'copper') {
+    const K = T + 273.15; if (K >= 300) return CU[300] + copperAlpha(300) * (K - 300);
+    const i = Math.max(0, Math.floor(K)), f = Math.max(0, K) - i; return CU[i] + f * (CU[Math.min(300, i + 1)] - CU[i]);
+  }
+  return 0;
+}

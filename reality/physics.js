@@ -5,7 +5,7 @@ import { SimWorld, AIR } from '../engine/world.js';
 import { Heat, shellStep, shells, standIn } from '../engine/heat.js';
 import { Water } from '../engine/water.js';
 import { Magnets, MU0 } from '../engine/magnets.js';
-import { MATERIALS } from '../engine/materials.js';
+import { MATERIALS, expansion } from '../engine/materials.js';
 
 const V = (x, y, z) => ({ x, y, z }), block = (w, x) => w.add({ size: V(0.05, 0.05, 0.05), pos: V(x, 0, 0), fixed: true });
 const run = (w, n) => { for (let i = 0; i < n; i++) w.frame(); };
@@ -100,6 +100,26 @@ function dropVolts(R, m) { const runs = DROP.map(([h, , v20, , v40]) => [coilDro
   return runs.flatMap(([a, v20, b, v40], i) => i === 2 ? [[b * Br, v40]] : [[a * Br, v20], [b * Br, v40]]); }
 function dropTimes(R, m) { return DROP.flatMap(([h, t20, , t40]) => [[coilDrop(R, m, 20, h / 100).ms, t20], [coilDrop(R, m, 40, h / 100).ms, t40]]); }
 
+// A steel bar held at both ends, warmed evenly (temperature set directly, so only expansion and stiffness are
+// tested). heldPush: push on the ends at T °C against E A strain / (1 + strain). bow: a slender bar on pins with a
+// small sideways load in the middle; how far it bows at no warming (d0) and at a share of the Euler buckling strain
+// (d) gives the push at which it would buckle, N / (1 - d0 / d) (the classic amplification 1 / (1 - P / Pcr)),
+// against Euler's pi^2 E I / L^2. A temperature function is used instead of the Heat system, which has its own checks.
+function heldBar(R, m, T, { pin = false, n = 10, L = 1, h = 0.05, load = 0, frames = 240 } = {}) {
+  const w = new SimWorld(R, m, { gravity: 0 }); let t = 20; w.heat = { at: () => t };
+  const A = w.add({ size: V(0.05, 0.05, 0.05), pos: V(-0.05, 0, 0), fixed: true }), B = w.add({ size: V(0.05, 0.05, 0.05), pos: V(L + 0.05, 0, 0), fixed: true });
+  const b = w.bars.add({ from: [0, 0, 0], to: [L, 0, 0], width: 0.05, height: h, pieces: n, a: { body: A, pin }, b: { body: B, pin }, damping: 0.01 });
+  const mid = n % 2 ? [b.bodies[(n - 1) / 2]] : [b.bodies[n / 2 - 1], b.bodies[n / 2]]; if (load) w.loads.push(() => mid.forEach(o => w.push(o, [0, -load / mid.length, 0])));
+  const d = []; for (let i = 0; i < frames; i++) { t = 20 + (T - 20) * Math.min(1, i / (frames / 2)); w.frame(); d.push(-mid.reduce((s, o) => s + o.translation().y, 0) / mid.length); }
+  const N = -mean(b.links.map(l => l.N)), sag = mean(d.slice(-60)); w.free(); return { N, sag };
+}
+function heldPush(R, m) { return [50, 80].map(T => { const e = expansion('steel', T); return [heldBar(R, m, T).N, 200e9 * 0.05 * 0.05 * e / (1 + e)]; }); }
+export function bow(R, m, n = 16) {
+  const L = 1, h = 0.02, I = 0.05 * h ** 3 / 12, euler = Math.PI ** 2 * 200e9 * I / (L * L), load = 48 * 200e9 * I * (L / 4000) / L ** 3, o = { pin: true, n, L, h, load, frames: 600 };
+  const d0 = heldBar(R, m, 20, o).sag, warm = s => { let T = 20; while (expansion('steel', T) < s * euler / (200e9 * 0.05 * h)) T += 0.001; return T; };
+  return [0.5, 0.8].map(s => { const r = heldBar(R, m, warm(s), o); return [r.N / (1 - d0 / r.sag), euler]; });
+}
+
 // Exact answers for a body cooled through its surface with a fixed heat-transfer coefficient (Carslaw and
 // Jaeger, Conduction of Heat in Solids, 1959, sections 3.11 and 9.4): share of the starting temperature
 // difference left at the middle (or on average) after a time Fo = time x diffusivity / half-width^2.
@@ -133,6 +153,8 @@ export const PHYSICS = [
   { topic: 'Heat', name: 'Heat creeping along a copper bar', unit: '°C of warming', limit: 0.08, run: rod },
   { topic: 'Heat', name: 'Middle of a hot ball cooled from outside', unit: 'share of the starting difference', limit: 0.01, run: ballCooling },
   { topic: 'Heat', name: 'Middle and average of hot boxes cooled from outside', unit: 'share of the starting difference', limit: 0.03, run: boxCooling },
+  { topic: 'Expansion', name: 'Steel bar held at both ends, warmed: push on the ends', unit: 'N', limit: 0.001, run: heldPush },
+  { topic: 'Expansion', name: 'Slender steel bar on pins, warmed until it buckles (Euler)', unit: 'N', limit: 0.012, run: (R, m) => bow(R, m) },
   { topic: 'Water', name: 'Collapsing wall of water', unit: 'x √(g x height)', measured: true, limit: 0.25, run: (R, m) => [[dam(R, m), 1.47]] },
   { topic: 'Water', name: 'How deep floating blocks sit', unit: 'm', limit: 0.08, run: (R, m) => [300, 600, 850].map(d => afloat(R, m, d)) },
   { topic: 'Water', name: 'Water rocking in a tank', unit: 's', limit: 0.05, run: (R, m) => [slosh(R, m)] },

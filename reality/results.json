@@ -264,6 +264,42 @@
   "error": 0.021
  },
  {
+  "topic": "Expansion",
+  "name": "Steel bar held at both ends, warmed: push on the ends",
+  "unit": "N",
+  "measured": false,
+  "limit": 0.001,
+  "pairs": [
+   [
+    184100,
+    184100
+   ],
+   [
+    371700,
+    371700
+   ]
+  ],
+  "error": 0
+ },
+ {
+  "topic": "Expansion",
+  "name": "Slender steel bar on pins, warmed until it buckles (Euler)",
+  "unit": "N",
+  "measured": false,
+  "limit": 0.012,
+  "pairs": [
+   [
+    66370,
+    65800
+   ],
+   [
+    66160,
+    65800
+   ]
+  ],
+  "error": 0.0071
+ },
+ {
   "topic": "Water",
   "name": "Collapsing wall of water",
   "unit": "x √(g x height)",

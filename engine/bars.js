@@ -5,7 +5,7 @@
 // acceleration method), so stiff steel stays calm at ordinary step sizes. Large
 // bends are handled by measuring each beam in a frame that turns with it. Rapier
 // then deals with whatever the pieces hit.
-import { MATERIALS, hotSteel } from './materials.js';
+import { MATERIALS, hotSteel, expansion } from './materials.js';
 
 export const rotate = ([x, y, z, w], [a, b, c]) => { const p = 2 * (y * c - z * b), q = 2 * (z * a - x * c), r = 2 * (x * b - y * a); return [a + w * p + y * r - z * q, b + w * q + z * p - x * r, c + w * r + x * q - y * p]; };
 export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -51,7 +51,7 @@ export class Bars {
   local(body, p) { const t = arr(body.translation()), r = body.rotation(); return rotate([-r.x, -r.y, -r.z, r.w], p.map((v, i) => v - t[i])); }
   link(a, oa, b, ob, q, beam, pin = null) {
     const ra = this.q(a), rb = this.q(b), pa = this.end(a, ra, oa), pb = this.end(b, rb, ob), L = Math.hypot(...pb.map((v, i) => v - pa[i]));
-    const l = { ...beam, a, b, oa, ob, qa: mulq(conj(ra), q), qb: mulq(conj(rb), q), L, pin: pin || null, ta: [0, 0, 0], tb: [0, 0, 0], strain: 0, load: 0 };
+    const l = { ...beam, a, b, oa, ob, qa: mulq(conj(ra), q), qb: mulq(conj(rb), q), L, T0: this.temp(a, b), grow: 1, pin: pin || null, ta: [0, 0, 0], tb: [0, 0, 0], strain: 0, load: 0 };
     this.links.push(l); beam.bar.links.push(l); this.sim.ignore(a, b); // joined parts overlap when bent, so they must not collide
     this.dirty = true; return l;
   }
@@ -72,7 +72,14 @@ export class Bars {
     this.start = new Int32Array(n + 1); for (let i = 0; i < n; i++) this.start[i + 1] = this.start[i] + i - this.first[i] + 1;
     this.K = new Float64Array(this.start[n]); this.old = null; this.dirty = false;
   }
-  stiff(l) { const T = this.sim.heat?.at(l.a) ?? 20, U = this.sim.heat?.at(l.b) ?? T, h = l.m.iron ? hotSteel(Math.max(T, U)) : null; l.soft = h; return l.m.E * (h?.stiffness ?? 1); }
+  made(bar) { for (const l of bar.links) l.T0 = this.temp(l.a, l.b); } // say a bar was made at its present temperature, so it starts unstrained
+  temp(a, b) { const T = this.sim.heat?.at(a) ?? 20, U = this.sim.heat?.at(b) ?? T; return (T + U) / 2; }
+  // Hot steel is softer and weaker (EN 1993-1-2), and every material with a known law gets longer when hot: the
+  // beam's natural length follows its average temperature, measured from the temperature it was made at.
+  stiff(l) {
+    const T = this.sim.heat?.at(l.a) ?? 20, U = this.sim.heat?.at(l.b) ?? T, h = l.m.iron ? hotSteel(Math.max(T, U)) : null; l.soft = h;
+    l.grow = (1 + expansion(l.material, (T + U) / 2)) / (1 + expansion(l.material, l.T0 ?? 20)); return l.m.E * (h?.stiffness ?? 1);
+  }
 
   // Pull of every beam on its two ends, for given places and turns. With K, also how fast it changes.
   pull(X, Q, F, K) {
@@ -84,7 +91,7 @@ export class Bars {
       const ya = rotate(fa, [0, 1, 0]), yb = rotate(fb, [0, 1, 0]); let ey = l.pin === 'a' ? yb : l.pin === 'b' ? ya : ya.map((v, i) => v + yb[i]);
       const s = dot(ey, ex); ey = unit(ey.map((v, i) => v - s * ex[i])); const ez = cross(ex, ey), e = conj(frameQuat(ex, ey, ez));
       let ta = logq(mulq(e, fa)).map((v, i) => v - l.ta[i]), tb = logq(mulq(e, fb)).map((v, i) => v - l.tb[i]);
-      const Em = l.Em, G = Em / (2 * (1 + l.m.nu)), L = l.L, N = Em * l.A * (len - L) / L, kz = Em * l.Iz / L, ky = Em * l.Iy / L, kt = G * l.J / L; // a pinned end swings freely but does not roll
+      const Em = l.Em, G = Em / (2 * (1 + l.m.nu)), L = l.L * (l.grow ?? 1), N = Em * l.A * (len - L) / L, kz = Em * l.Iz / L, ky = Em * l.Iy / L, kt = G * l.J / L; // a pinned end swings freely but does not roll
       let za, zb, wa, wb; // bending moments at both ends; a pinned end carries none
       if (l.pin === 'a') { za = wa = 0; zb = 3 * kz * tb[2]; wb = 3 * ky * tb[1]; } else if (l.pin === 'b') { zb = wb = 0; za = 3 * kz * ta[2]; wa = 3 * ky * ta[1]; }
       else { za = kz * (4 * ta[2] + 2 * tb[2]); zb = kz * (2 * ta[2] + 4 * tb[2]); wa = ky * (4 * ta[1] + 2 * tb[1]); wb = ky * (2 * ta[1] + 4 * tb[1]); }
