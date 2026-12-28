@@ -5,8 +5,8 @@ import { rotate, cross } from './bars.js';
 
 export class Water {
   // box: [x0,y0,z0,x1,y1,z1] of the tank. fill: a list of boxes that start full of water.
-  constructor(sim, { box, cell, fill, density = 998, T = 20, perCell = 2, blend = 0.97 }) {
-    const n = [0, 1, 2].map(i => Math.max(1, Math.round((box[i + 3] - box[i]) / cell))); Object.assign(this, { sim, box: [...box.slice(0, 3), ...n.map((m, i) => box[i] + m * cell)], h: cell, density, T, blend, nx: n[0], ny: n[1], nz: n[2] });
+  constructor(sim, { box, cell, fill, density = 998, T = 20, perCell = 2, blend = 0.97, nu = 1.0e-6, walls = true }) {
+    const n = [0, 1, 2].map(i => Math.max(1, Math.round((box[i + 3] - box[i]) / cell))); Object.assign(this, { nu, walls, rubbed: 0, sim, box: [...box.slice(0, 3), ...n.map((m, i) => box[i] + m * cell)], h: cell, density, T, blend, nx: n[0], ny: n[1], nz: n[2] });
     sim.water = this; sim.systems.push(this); this.wet = new Map();
     const { nx, ny, nz } = this, N = this.N = nx * ny * nz, F = () => new Float64Array(N);
     this.sx = ny * nz; this.sy = nz; // cell (i,j,k) is i*sx + j*sy + k
@@ -41,7 +41,9 @@ export class Water {
 
   before(dt) { // the grid is coarse, so water moves about once per frame, or as often as its speed asks
     if (!(this.left > 0)) {
-      let fast = 1; for (let i = 0; i < this.v.length; i++) fast = Math.max(fast, Math.abs(this.v[i])); this.left = Math.max(1, Math.floor(Math.min(1 / 60, 1.5 * this.h / fast) / dt + 1e-6)); this.move(this.left * dt);
+      let fast = 1; for (let i = 0; i < this.v.length; i++) fast = Math.max(fast, Math.abs(this.v[i])); const want = Math.min(1 / 60, 1.5 * this.h / fast);
+      if (want < dt) { const n = Math.ceil(dt / want - 1e-6); for (let i = 0; i < n; i++) this.move(dt / n); this.left = 1; } // the engine's step is too long for fast water in small cells: split it
+      else { this.left = Math.floor(want / dt + 1e-6); this.move(this.left * dt); }
     }
     this.left--; for (const b of this.things) if (b.inv) this.sim.push(b.m.body, b.force, b.twist); // the water's push is spread evenly until it next moves
   }
@@ -61,8 +63,42 @@ export class Water {
     }
     for (let a = 0; a < 3; a++) for (let c = 0; c < N; c++) { if (sum[a][c] > 0) vel[a][c] /= sum[a][c]; old[a][c] = vel[a][c]; vel[a][c] += G[a] * dt; }
     for (let i = 0; i < dim[0]; i++) for (let j = 0; j < dim[1]; j++) for (let k = 0; k < dim[2]; k++) { const c = i * step[0] + j * step[1] + k; if (!i) { vel[0][c] = 0; } if (!j) vel[1][c] = 0; if (!k) vel[2][c] = 0; }
-    this.behind(); this.surface(); this.squeeze(dt); this.spread();
+    if (this.walls) this.rub(dt); this.behind(); this.surface(); this.squeeze(dt); this.spread();
     for (let i = 0; i < n * 3; i += 3) for (let a = 0; a < 3; a++) { this.weights(a, x[i], x[i + 1], x[i + 2]); const now = this.sample(a, vel[a]), was = this.sample(a, old[a]); this.flow[i + a] = now; v[i + a] = this.blend * (v[i + a] + now - was) + (1 - this.blend) * now; }
+  }
+  // Friction with the tank's floor and walls. Water right next to a smooth wall follows the law of the wall:
+  // u = (uf / K) ln(y uf / (0.11 nu)) in the turbulent part (smooth-wall form used by Nielsen, Xu, Wuthrich and
+  // Zhang, J. Fluid Mech. 939, A21, 2022), and u = uf^2 y / nu in the thin viscous layer, whichever holds at
+  // y uf / nu = 11. The wall pulls on the water with stress density x uf^2. On the side walls that stress acts on
+  // the first cell. On the floor it acts on the whole column, from its average speed (the law averaged over the
+  // depth, as in shallow-water models), so the answer does not depend on how thick the cells are.
+  // It is applied implicitly, so it can stop the water but never turn it round. The lost motion warms the water.
+  rub(dt) {
+    const { vel, full, count, dim, step, h, nu, rest } = this, [nx, ny, nz] = dim, K = 0.41; let lost = 0;
+    const fill = c => Math.min(1, count[c] / rest);
+    const one = (a, c, o, y, d) => { // face c of direction a; o: the cell across that face; y: distance to the wall; d: layer depth
+      const u = vel[a][c]; if (!u || !(full[c] || (o >= 0 && full[o]))) return;
+      const U = Math.abs(u); let f = Math.sqrt(nu * U / y); // viscous layer
+      if (y * f / nu > 11) { f = U * K / Math.log(y * f / (0.11 * nu)); for (let i = 0; i < 30; i++) { const g = U * K / Math.log(Math.max(1.0001, y * f / (0.11 * nu))); if (Math.abs(g - f) < 1e-9 * U) { f = g; break; } f = g; } }
+      const n = u / (1 + dt * f * f / (U * d)); lost += 0.5 * (u * u - n * n) * d * h * h; vel[a][c] = n;
+    };
+    const layer = (c, o) => { const q = o >= 0 ? Math.max(fill(c), fill(o)) : fill(c); return Math.max(0.05, q) * h; };
+    for (let a = 0; a < 3; a += 2) { if (a === 2 && this.flat) continue; // floor: the whole column of water slides on it
+      for (let i = a === 0 ? 1 : 0; i < nx; i++) for (let k = a === 2 ? 1 : 0; k < nz; k++) { const c = i * step[0] + k, o = c - step[a];
+        let D = 0, U = 0; for (let j = 0; j < ny; j++) { const e = c + j * step[1], q = Math.max(fill(e), fill(e - step[a])); if (!(full[e] || full[e - step[a]])) continue; D += q * h; U += vel[a][e] * q * h; }
+        if (!(D > 0) || !U) continue; U /= D; const s = this.slip(Math.abs(U), D, dt);
+        for (let j = 0; j < ny; j++) { const e = c + j * step[1]; if (!(full[e] || full[e - step[a]])) continue; const u = vel[a][e], n = u * s, q = Math.max(fill(e), fill(e - step[a])); lost += 0.5 * (u * u - n * n) * q * h * h * h; vel[a][e] = n; } } }
+    for (const i of nx > 1 ? [0, nx - 1] : [0]) for (let j = 1; j < ny; j++) for (let k = 0; k < nz; k++) { const c = i * step[0] + j * step[1] + k; one(1, c, c - step[1], h / 2, h); if (k && !this.flat) one(2, c, c - 1, h / 2, h); } // left and right walls
+    if (!this.flat) for (const k of nz > 1 ? [0, nz - 1] : [0]) for (let i = 0; i < nx; i++) for (let j = 1; j < ny; j++) { const c = i * step[0] + j * step[1] + k; one(1, c, c - step[1], h / 2, h); if (i) one(0, c, c - step[0], h / 2, h); } // front and back walls
+    this.rubbed += lost * this.density; this.warm(lost * this.density);
+  }
+  // How much a column of water D deep, moving at U on average, keeps of its speed over dt. Turbulent: the
+  // depth average of the same law, U = (uf / K) (ln(D uf / (0.11 nu)) - 1). Viscous: a film sliding on the
+  // floor with a free top, U = uf^2 D / (3 nu).
+  slip(U, D, dt) {
+    const nu = this.nu, K = 0.41; let f = Math.sqrt(3 * nu * U / D);
+    if (D * f / nu > 11) for (let i = 0; i < 40; i++) { const g = U * K / Math.max(0.1, Math.log(D * f / (0.11 * nu)) - 1); if (Math.abs(g - f) < 1e-9 * U) { f = g; break; } f = g; }
+    return 1 / (1 + dt * f * f / (U * D));
   }
   // Which parts of each face are blocked by things, and how those things move.
   look(dt) {

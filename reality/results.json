@@ -304,14 +304,40 @@
   "name": "Collapsing wall of water",
   "unit": "x √(g x height)",
   "measured": true,
-  "limit": 0.25,
+  "limit": 0.16,
   "pairs": [
    [
-    1.74,
+    1.68,
     1.47
    ]
   ],
-  "error": 0.1837
+  "error": 0.1426
+ },
+ {
+  "topic": "Water",
+  "name": "Sheet of water slowed by a smooth floor (law of the wall)",
+  "unit": "share of its speed lost",
+  "measured": false,
+  "limit": 0.015,
+  "pairs": [
+   [
+    0.02541,
+    0.0249
+   ],
+   [
+    0.0492,
+    0.04872
+   ],
+   [
+    0.07221,
+    0.07153
+   ],
+   [
+    0.09381,
+    0.09338
+   ]
+  ],
+  "error": 0.0111
  },
  {
   "topic": "Water",
@@ -321,19 +347,19 @@
   "limit": 0.08,
   "pairs": [
    [
-    0.1455,
+    0.1448,
     0.1503
    ],
    [
-    0.3329,
+    0.3337,
     0.3006
    ],
    [
-    0.4522,
+    0.4531,
     0.4259
    ]
   ],
-  "error": 0.0672
+  "error": 0.0703
  },
  {
   "topic": "Water",
@@ -343,11 +369,11 @@
   "limit": 0.05,
   "pairs": [
    [
-    1.227,
+    1.226,
     1.182
    ]
   ],
-  "error": 0.0383
+  "error": 0.0372
  },
  {
   "topic": "Moving air",

@@ -57,9 +57,17 @@ function slosh(R, m) { // seconds for water to rock to and fro in a tank
   const k = Math.PI / L; w.free(); return [(flip.at(-1) - flip[0]) / (flip.length - 1), 2 * Math.PI / Math.sqrt(9.81 * k * Math.tanh(k * D))];
 }
 function dam(R, m) { // speed of the front of a collapsing block of water, over sqrt(g x height)
-  const w = new SimWorld(R, m), c = 0.03, H = 0.3, W = new Water(w, { box: [0, 0, 0, 1.61, 0.6, c], cell: c, fill: [[0, 0, 0, 0.6, H, c]] }), T = Math.sqrt(H / 9.81), at = [];
+  const w = new SimWorld(R, m), c = 0.015, H = 0.3, W = new Water(w, { box: [0, 0, 0, 1.61, 0.6, c], cell: c, fill: [[0, 0, 0, 0.6, H, c]] }), T = Math.sqrt(H / 9.81), at = [];
   while (w.time < T * 2.4) { w.frame(); const x = []; for (let i = 0; i < W.n; i++) x.push(W.x[i * 3]); x.sort((a, b) => b - a); if (w.time > T && x[4] < 1.55) at.push([w.time, x[4]]); }
   const a = at[0], b = at.at(-1); w.free(); return (b[1] - a[1]) / (b[0] - a[0]) / Math.sqrt(9.81 * H);
+}
+function slide(R, m) { // a thin sheet of water sliding over a smooth floor, slowed only by the floor: middle of the sheet against the law worked by hand
+  const c = 0.01, D = 0.02, w = new SimWorld(R, m), W = new Water(w, { box: [0, 0, 0, 8, 0.06, c], cell: c, fill: [[0, 0, 0, 8, D, c]] }), K = 0.41, nu = 1e-6, out = [];
+  for (let i = 0; i < W.n; i++) W.v[i * 3] = 1;
+  const uf = U => { let a = 1e-6, b = U; for (let i = 0; i < 100; i++) { const f = (a + b) / 2; if (f / K * (Math.log(D * f / (0.11 * nu)) - 1) > U) b = f; else a = f; } return (a + b) / 2; };
+  let U = 1, t = 0; const hand = []; for (const T of [0.2, 0.4, 0.6, 0.8]) { while (t < T - 5e-5) { const f = uf(U); U -= 1e-4 * f * f / D; t += 1e-4; } hand.push(U); }
+  for (const T of [0.2, 0.4, 0.6, 0.8]) { while (w.time < T - 1e-6) w.frame(); let s = 0, n = 0; for (let i = 0; i < W.n; i++) if (W.x[i * 3] > 2.5 && W.x[i * 3] < 5.5) { s += W.v[i * 3]; n++; } out.push(s / n); }
+  w.free(); return out.map((u, i) => [1 - u, 1 - hand[i]]); // compare the speed lost, not the speed kept
 }
 function edge(R, m) { // drag coefficient of a cube with one edge facing the wind
   const w = new SimWorld(R, m, { gravity: 0, air: true }), s = 0.1, a = Math.PI / 8, b = w.add({ size: V(s, s, s), pos: V(0, 0, 0), rot: { x: 0, y: Math.sin(a), z: 0, w: Math.cos(a) }, vel: V(20, 0, 0), mass: 10 }); w.frame();
@@ -155,7 +163,8 @@ export const PHYSICS = [
   { topic: 'Heat', name: 'Middle and average of hot boxes cooled from outside', unit: 'share of the starting difference', limit: 0.03, run: boxCooling },
   { topic: 'Expansion', name: 'Steel bar held at both ends, warmed: push on the ends', unit: 'N', limit: 0.001, run: heldPush },
   { topic: 'Expansion', name: 'Slender steel bar on pins, warmed until it buckles (Euler)', unit: 'N', limit: 0.012, run: (R, m) => bow(R, m) },
-  { topic: 'Water', name: 'Collapsing wall of water', unit: 'x √(g x height)', measured: true, limit: 0.25, run: (R, m) => [[dam(R, m), 1.47]] },
+  { topic: 'Water', name: 'Collapsing wall of water', unit: 'x √(g x height)', measured: true, limit: 0.16, run: (R, m) => [[dam(R, m), 1.47]] },
+  { topic: 'Water', name: 'Sheet of water slowed by a smooth floor (law of the wall)', unit: 'share of its speed lost', limit: 0.015, run: slide },
   { topic: 'Water', name: 'How deep floating blocks sit', unit: 'm', limit: 0.08, run: (R, m) => [300, 600, 850].map(d => afloat(R, m, d)) },
   { topic: 'Water', name: 'Water rocking in a tank', unit: 's', limit: 0.05, run: (R, m) => [slosh(R, m)] },
   { topic: 'Moving air', name: 'Wind on a cube, edge first', unit: 'drag coefficient', measured: true, limit: 0.1, run: (R, m) => [[edge(R, m), 0.80]] },
