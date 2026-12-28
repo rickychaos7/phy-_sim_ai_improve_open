@@ -6,6 +6,8 @@ A stellarator shapes its magnets so the field alone holds the plasma. No large c
 >
 > **Update (Dec 26):** they also fail the ballooning test at 4% pressure on every surface. The reshaped plasma below is stable to ballooning in its middle but not its outer third. See "Ballooning" below.
 >
+> **Update (Dec 27):** reshaping once more for ballooning lowered the edge growth in DESC but not in VMEC++, the second code. No shape is yet ballooning-stable at 4%. See "Reshaping again for ballooning" below.
+>
 > **Update (Dec 25):** reshaping the plasma can fix most of this. A reshaped QH plasma passes the test from 15% of the radius outward in two independent codes at 4% pressure, with its quasi-symmetry slightly *better*. No magnets have been made for it yet. See "Reshaping the plasma to pass" below.
 
 ## Correction: the plants are wider than we said (Dec 21, 2026)
@@ -197,6 +199,24 @@ What this says:
 
 Not checked by a separate ballooning code (COBRAVMEC or similar is not installed); the second check here is only a second equilibrium code. The plant model is unchanged. **Next:** reshape `qh_r8` again with DESC's ballooning objective added at 70 to 90% of the radius, keeping Mercier and quasi-symmetry; then design magnets for the result.
 
+## Reshaping again for ballooning: helped in one code, not in the other (Dec 27, 2026)
+
+Focus step 4 continued. `ballooning_qh.py` started from `qh_r8` and let DESC change the boundary again, now with DESC's ballooning objective (lambda at most zero at 70, 80 and 90% of the radius, 4 field lines, 3 boundary-mode steps, 24 minutes), while keeping quasi-symmetry, Mercier (at least 1e-5 on 9 surfaces) and the aspect ratio. Pressure 4%, no plasma current. The result, `qh_b8`, was then tested the same way as yesterday (8 surfaces, 16 field lines), and re-solved in VMEC++ as a second equilibrium code.
+
+| Largest ballooning lambda (above zero = unstable) at radius | 20% | 30% | 40% | 50% | 60% | 70% | 80% | 90% |
+|---|---|---|---|---|---|---|---|---|
+| `qh_r8`, DESC | stable | stable | stable | stable | stable | 0.0001 | 0.0012 | 0.0057 |
+| `qh_b8`, DESC | stable | stable | stable | stable (barely) | **0.0002** | 0.0003 | 0.0005 | **0.0007** |
+| `qh_r8`, VMEC++ (Dec 26) | stable | stable | 0.0001 | 0.0002 | stable | stable | stable | 0.13 |
+| `qh_b8`, VMEC++ | stable | stable | 0.0011 | 0.0017 | 0.0003 | stable | stable | **0.26** |
+
+- In DESC the edge growth fell about 8 times, but the unstable zone spread inward from 70% to 60% of the radius (4 unstable surfaces instead of 3), because the optimiser only watched 70 to 90%.
+- **VMEC++ does not confirm it:** there the edge got twice as bad and the middle (40 to 60%) became more unstable. VMEC++ also finds `qh_b8` Mercier-unstable inside 20% of the radius (DESC: stable everywhere).
+- Quasi-symmetry was kept (error 0.0120 before and after); the twist of the field lines rose from about 1.24 to 1.33 turns per turn.
+- Including 50 and 60% of the radius with more field lines needs about 10 GB and ran out of memory on this 8 GB machine.
+
+**Verdict:** no shape of ours is yet stable to ballooning at 4% pressure, and the two equilibrium codes disagree too much near the edge to trust small gains. Ricardo's idea that shaping decides stability is still supported for Mercier, but for ballooning this run did not show a clear gain. A published DESC study (Gaur and colleagues 2025, see Breakthrough watch in `fusion/RESEARCH.md`) also found helical shapes like ours the hardest to stabilise at high pressure. **Next:** find out why DESC and VMEC++ disagree at the edge (finer radial grids in both, or a third code), and try the same reshape at 3% pressure, which may be the honest limit for a QH shape. The plant model and the champion are unchanged.
+
 ## What is not tested
 
 - Global (kink) stability. The Mercier test (Dec 24) is failed by both published QH plasma shapes at plant pressure; a reshaped one passes from 15% of the radius outward (Dec 25) but has no magnets yet. Ballooning (Dec 26): the champion's shape fails everywhere, the reshaped one in its outer third. The 4% pressure limit is still assumed for all.
@@ -208,7 +228,7 @@ Not checked by a separate ballooning code (COBRAVMEC or similar is not installed
 ## Files
 
 - `coils.py`, `scan.py` design magnets (`rmax` limits how far coils swing out, `hold_field` keeps the plasma field strong; `test_coils.py` checks both); `tradeoff.py` re-shapes a set for less energy or force; `add.py` puts new sets into `magnets.json`; `search.js` finds the best chance per width (`node fusion/stellarator/search.js id 30,40 300 1.5`); `alphas.py`, `test_all.py` follow fast helium in the coils' field, `alphas_eq.py` in a full-pressure equilibrium; `peak.py` finds the field at the magnets; `energy.py` the stored energy; `frame.py` the steel; `collect.py` gathers it into `magnets.json` and `shapes.json`. Set `SIMSOPT_FILES` to SIMSOPT's `tests/test_files` folder (and `COILSETS` for `energy.py`). Full-pressure shapes (`coils.FULL_PRESSURE`) also need the `virtual_casing` package, and `alphas_eq.py` needs `booz_xform`. `collect.py` still has paths from the first machine; the first 17 sets were not saved.
-- `ballooning.py` runs DESC's ideal-ballooning test (results in `ballooning.jsonl`; `ballooning_qh4.py` solves the champion's shape at 4% for it).
+- `ballooning.py` runs DESC's ideal-ballooning test (results in `ballooning.jsonl`; `ballooning_qh4.py` solves the champion's shape at 4% for it). `ballooning_qh.py` reshapes a plasma for ballooning as well as Mercier (`shapes/input.qh_b8_ballooning_beta4` is its result).
 - `stability.py` runs the Mercier test with DESC (`test_stability.py` checks it against VMEC); `stable_qh.py` reshapes a QH plasma to pass it and re-checks at finer resolution, `vmec_check.py` repeats the test in VMEC++ (results in `stable_qh.jsonl`); `errors.py` builds the coils slightly wrong at random (results in `coilsets/errors.jsonl`).
 - `cad.py` saves the best design as STEP files for Onshape or SolidWorks (needs cadquery).
 - `plant.js` is the whole-plant estimate. On PROCESS's own stellarator example it gives 2,768 MW of fusion (PROCESS: 2,973), 2.95 s confinement (3.04) and 4.08% pressure (4.00).

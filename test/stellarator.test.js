@@ -80,3 +80,14 @@ test('a reshaped plasma counts as stable only when a finer DESC run and VMEC++ b
   }
   assert.equal(best.checks.mercier_stable, false, 'no coils have been made for a confirmed shape yet, so the champion keeps its warning');
 });
+
+test('the ballooning reshape (qh_b8) is recorded with its second-code check, and counts as stable only if both codes agree', () => {
+  const runs = readFileSync(new URL('../fusion/stellarator/ballooning.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+  const opt = runs.find(r => r.name === 'qh_b8'), chk = runs.find(r => r.check === 'qh_b8');
+  assert.ok(opt && chk, 'optimisation and VMEC++ check both recorded');
+  assert.ok(opt.after.unstable_share === 0, 'Mercier stays passed in DESC');
+  assert.ok(Math.abs(opt.after.beta - 0.04) < 0.002 && Math.abs(opt.after.aspect - opt.before.aspect) < 0.05, 'same pressure and aspect ratio');
+  const stable = opt.after.ballooning.unstable.length === 0 && chk.unstable.length === 0;
+  assert.equal(stable, false, 'not yet ballooning-stable: update README and champion.json if this changes');
+  assert.ok(opt.after.ballooning.max_lambda.at(-1) < opt.before.ballooning.max_lambda.at(-1), 'DESC: edge growth reduced');
+});
