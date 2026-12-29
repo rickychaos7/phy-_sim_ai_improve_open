@@ -8,6 +8,8 @@ A stellarator shapes its magnets so the field alone holds the plasma. No large c
 >
 > **Update (Dec 27):** reshaping once more for ballooning lowered the edge growth in DESC but not in VMEC++, the second code. No shape is yet ballooning-stable at 4%. See "Reshaping again for ballooning" below.
 >
+> **Update (Dec 28):** the Dec 26 and 27 "VMEC++" ballooning numbers were wrong: the VMEC file had been refitted into DESC without re-solving, a fit that is 26 to 42% out of force balance. Read straight from VMEC++ (new `balloon_vmec.py`), both codes now agree: the reshaped plasmas are unstable only in their outer part at 4% pressure, and at 3% stable out to 80 to 90% of the radius, with only the outer edge unstable. See "Ballooning, checked properly" below.
+>
 > **Update (Dec 25):** reshaping the plasma can fix most of this. A reshaped QH plasma passes the test from 15% of the radius outward in two independent codes at 4% pressure, with its quasi-symmetry slightly *better*. No magnets have been made for it yet. See "Reshaping the plasma to pass" below.
 
 ## Correction: the plants are wider than we said (Dec 21, 2026)
@@ -211,15 +213,48 @@ Focus step 4 continued. `ballooning_qh.py` started from `qh_r8` and let DESC cha
 | `qh_b8`, VMEC++ | stable | stable | 0.0011 | 0.0017 | 0.0003 | stable | stable | **0.26** |
 
 - In DESC the edge growth fell about 8 times, but the unstable zone spread inward from 70% to 60% of the radius (4 unstable surfaces instead of 3), because the optimiser only watched 70 to 90%.
+- *(Corrected Dec 28: the VMEC++ rows in this table came from a refit that was far out of force balance. Read properly, VMEC++ agrees with DESC; see "Ballooning, checked properly".)*
 - **VMEC++ does not confirm it:** there the edge got twice as bad and the middle (40 to 60%) became more unstable. VMEC++ also finds `qh_b8` Mercier-unstable inside 20% of the radius (DESC: stable everywhere).
 - Quasi-symmetry was kept (error 0.0120 before and after); the twist of the field lines rose from about 1.24 to 1.33 turns per turn.
 - Including 50 and 60% of the radius with more field lines needs about 10 GB and ran out of memory on this 8 GB machine.
 
 **Verdict:** no shape of ours is yet stable to ballooning at 4% pressure, and the two equilibrium codes disagree too much near the edge to trust small gains. Ricardo's idea that shaping decides stability is still supported for Mercier, but for ballooning this run did not show a clear gain. A published DESC study (Gaur and colleagues 2025, see Breakthrough watch in `fusion/RESEARCH.md`) also found helical shapes like ours the hardest to stabilise at high pressure. **Next:** find out why DESC and VMEC++ disagree at the edge (finer radial grids in both, or a third code), and try the same reshape at 3% pressure, which may be the honest limit for a QH shape. The plant model and the champion are unchanged.
 
+## Ballooning, checked properly: the two codes agree, and 3% pressure nearly passes (Dec 28, 2026)
+
+Focus step 4 continued. Why did DESC and VMEC++ disagree so much at the edge (Dec 26, 27)? Because the "VMEC++" numbers were not really VMEC++'s. They came from reading the VMEC++ file into DESC, which refits it, and DESC's own documentation says such a fit "is not expected to be in force balance". `refit_check.py` measured it: for `qh_r8` the refit is **42% out of force balance** at DESC's default resolution, and still 34% and 26% at two and three times the radial resolution, while its edge lambda jumped from 0.13 to -0.001 to 0.0075. Those numbers meant nothing, and the same applies to the W7-X "yardstick" of Dec 26.
+
+So `balloon_vmec.py` solves the same ideal-ballooning equation straight on VMEC's own surfaces (field-line geometry from SIMSOPT's `vmec_fieldlines`, the equation in SI units, 16 field lines, 15 ballooning angles, 3 turns, no refit). **Checks:**
+- With no pressure every surface is stable.
+- On one and the same DESC equilibrium (`qh_r8`, written out by DESC as a VMEC file), it agrees with DESC's own solver in sign at every surface where either is clearly away from zero, and in size within about 30%: 0.0042 against 0.0057 at 90% of the radius, 0.00087 against 0.00125 at 80%.
+- Published W7-X at 4.5% pressure comes out **stable on every surface** (the refit had said unstable from 40% outward). Raising its pressure on the same boundary in VMEC++ makes it unstable at 6.0% (from 50 to 70% of the radius) and more so at 6.9%. That matches an independent study with the COBRA code, which found W7-X ballooning-unstable above about 5% ([Zhou, Aleynikova, Liu and Ferraro, arXiv 2404.01966](https://arxiv.org/html/2404.01966v2)). So the yardstick works.
+- VMEC++ with 101 or 201 radial surfaces gives the same lambdas within 1%.
+
+**Results** (largest lambda; above zero is unstable; DESC is its own equilibrium at resolution 8, VMEC++ is solved from the same boundary with 201 surfaces):
+
+| Plasma, pressure | Code | 20-50% | 60% | 70% | 80% | 90% | 95% |
+|---|---|---|---|---|---|---|---|
+| `qh_r8`, 4% | DESC | stable | stable | 0.0001 | 0.0012 | 0.0057 | |
+| | VMEC++ | stable | stable | 0.00001 | 0.0009 | 0.0036 | |
+| `qh_b8`, 4% | DESC | stable | 0.0002 | 0.0003 | 0.0005 | 0.0007 | |
+| | VMEC++ | stable | 0.00002 | 0.0003 | 0.0009 | 0.0018 | |
+| `qh_r8`, 3% | VMEC++ | stable | stable | stable | stable | stable (barely) | **0.0005** |
+| | DESC | stable | stable | stable | stable | **0.0003** | **0.0015** |
+| `qh_b8`, 3% | VMEC++ | stable | stable | stable | stable | stable (barely) | 0.00001 |
+| `qh_r8` and `qh_b8`, 2% | VMEC++ | stable | stable | stable | stable | stable | stable |
+
+What this says:
+- **The two codes now tell the same story.** Reshaping for ballooning (`qh_b8`) halved the edge growth in VMEC++ (8 times in DESC) but spread the unstable zone in from 70% to 60% of the radius in both. Neither shape is ballooning-stable at 4%.
+- **At 3% pressure the reshaped plasma is stable from the centre out to 80% of the radius in both codes**; the edge is still unstable (DESC from 90%, VMEC++ from 95%, where 90% is only just stable). At 2% both shapes are stable everywhere tested (VMEC++ only). At 3%, VMEC++ also finds `qh_r8` Mercier-stable from 10% of the radius outward (only the point nearest the axis fails, as at 4%). So for these shapes the honest pressure limit is about 3%, not the 4% the plant model assumes.
+- Ricardo's idea, that the right shape makes the plasma stable, holds up better than yesterday's verdict said: the original shape fails the Mercier test on every surface even at 2% (Dec 24) and ballooning on every surface at 4% (Dec 26), while the reshaped one passes Mercier and is ballooning-stable out to 80% of the radius at 3% in both codes. It did not reach the 4% the plant was designed for.
+
+**What a 3% limit does to the plant** (a sensitivity run only; the model was not changed, because these shapes have no magnets yet and the 3% result is not yet confirmed at finer resolution): with the champion magnets and the pressure limit and its spread centred on 3% instead of 4%, the best chance at true widths of 45 / 50 / 60 / 70 m falls from 76 / 91 / 94 / 98% to 57 / 82 / 94 / 96%. So roughly 5 m more width for the same chance. Whole-plant second code (PROCESS): not run, so this is unchecked.
+
+Not tested: global (kink) modes, finer DESC resolution (resolution 10 runs out of memory here), turbulence, and magnets for these shapes. **Next:** design coils for `qh_r8` at 3% with `coils.py` (virtual casing), follow fast helium in it, and try a reshape that targets 85 to 95% of the radius at 3% to clear the last unstable edge.
+
 ## What is not tested
 
-- Global (kink) stability. The Mercier test (Dec 24) is failed by both published QH plasma shapes at plant pressure; a reshaped one passes from 15% of the radius outward (Dec 25) but has no magnets yet. Ballooning (Dec 26): the champion's shape fails everywhere, the reshaped one in its outer third. The 4% pressure limit is still assumed for all.
+- Global (kink) stability. The Mercier test (Dec 24) is failed by both published QH plasma shapes at plant pressure; a reshaped one passes from 15% of the radius outward (Dec 25) but has no magnets yet. Ballooning (Dec 26, corrected Dec 28): the champion's shape fails everywhere; the reshaped ones fail in their outer part at 4% and only at the edge (90 to 95% of the radius) at 3%, in two codes. The 4% pressure limit is still assumed for all.
 - Turbulence. Confinement uses the ISS04 fit to past stellarators.
 - Buckling, gravity, cooling shrinkage, welds and fatigue in the steel, and how far the whole ring moves.
 - Magnetic islands from coil errors, coil current errors, the exhaust, and openings for pipes and maintenance. (Coil shape and placement errors: Dec 24.)
@@ -228,6 +263,7 @@ Focus step 4 continued. `ballooning_qh.py` started from `qh_r8` and let DESC cha
 ## Files
 
 - `coils.py`, `scan.py` design magnets (`rmax` limits how far coils swing out, `hold_field` keeps the plasma field strong; `test_coils.py` checks both); `tradeoff.py` re-shapes a set for less energy or force; `add.py` puts new sets into `magnets.json`; `search.js` finds the best chance per width (`node fusion/stellarator/search.js id 30,40 300 1.5`); `alphas.py`, `test_all.py` follow fast helium in the coils' field, `alphas_eq.py` in a full-pressure equilibrium; `peak.py` finds the field at the magnets; `energy.py` the stored energy; `frame.py` the steel; `collect.py` gathers it into `magnets.json` and `shapes.json`. Set `SIMSOPT_FILES` to SIMSOPT's `tests/test_files` folder (and `COILSETS` for `energy.py`). Full-pressure shapes (`coils.FULL_PRESSURE`) also need the `virtual_casing` package, and `alphas_eq.py` needs `booz_xform`. `collect.py` still has paths from the first machine; the first 17 sets were not saved.
+- `balloon_vmec.py` runs the ideal-ballooning test straight on a VMEC file (no refit; needs SIMSOPT); `refit_check.py` shows how far a VMEC file refitted into DESC is from force balance.
 - `ballooning.py` runs DESC's ideal-ballooning test (results in `ballooning.jsonl`; `ballooning_qh4.py` solves the champion's shape at 4% for it). `ballooning_qh.py` reshapes a plasma for ballooning as well as Mercier (`shapes/input.qh_b8_ballooning_beta4` is its result).
 - `stability.py` runs the Mercier test with DESC (`test_stability.py` checks it against VMEC); `stable_qh.py` reshapes a QH plasma to pass it and re-checks at finer resolution, `vmec_check.py` repeats the test in VMEC++ (results in `stable_qh.jsonl`); `errors.py` builds the coils slightly wrong at random (results in `coilsets/errors.jsonl`).
 - `cad.py` saves the best design as STEP files for Onshape or SolidWorks (needs cadquery).

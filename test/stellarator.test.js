@@ -83,11 +83,23 @@ test('a reshaped plasma counts as stable only when a finer DESC run and VMEC++ b
 
 test('the ballooning reshape (qh_b8) is recorded with its second-code check, and counts as stable only if both codes agree', () => {
   const runs = readFileSync(new URL('../fusion/stellarator/ballooning.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
-  const opt = runs.find(r => r.name === 'qh_b8'), chk = runs.find(r => r.check === 'qh_b8');
-  assert.ok(opt && chk, 'optimisation and VMEC++ check both recorded');
+  const opt = runs.find(r => r.name === 'qh_b8'), chk = runs.find(r => r.check === 'qh_b8' && /balloon_vmec/.test(r.code) && !r.unreliable);
+  assert.ok(opt && chk, 'optimisation and VMEC++ check (read straight from VMEC, no refit) both recorded');
   assert.ok(opt.after.unstable_share === 0, 'Mercier stays passed in DESC');
   assert.ok(Math.abs(opt.after.beta - 0.04) < 0.002 && Math.abs(opt.after.aspect - opt.before.aspect) < 0.05, 'same pressure and aspect ratio');
   const stable = opt.after.ballooning.unstable.length === 0 && chk.unstable.length === 0;
   assert.equal(stable, false, 'not yet ballooning-stable: update README and champion.json if this changes');
   assert.ok(opt.after.ballooning.max_lambda.at(-1) < opt.before.ballooning.max_lambda.at(-1), 'DESC: edge growth reduced');
+});
+
+test('ballooning read straight from VMEC (balloon_vmec.py) agrees with DESC on the same plasma, and refitted results are flagged', () => {
+  const runs = readFileSync(new URL('../fusion/stellarator/ballooning.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+  const direct = runs.filter(r => /balloon_vmec/.test(r.code || ''));
+  const vac = direct.find(r => r.beta === 0); assert.ok(vac && vac.max_lambda.every(l => l < 0), 'no pressure: stable');
+  const w7x = direct.find(r => (r.file || '').includes('W7-X') && Math.abs(r.beta - 0.045) < 0.002); assert.ok(w7x && w7x.unstable.length === 0, 'W7-X at 4.5% (built to be stable, COBRA threshold about 5%) is stable');
+  const solver = direct.find(r => r.check === 'solver'); // same DESC equilibrium, two solvers
+  solver.max_lambda.forEach((l, i) => { const d = solver.desc_lambda[i]; if (Math.abs(d) > 2e-4) { assert.equal(l > 0, d > 0, `sign at rho ${solver.rho[i]}`); assert.ok(l / d > 0.5 && l / d < 2, `size at rho ${solver.rho[i]}`); } });
+  const r101 = direct.find(r => r.check === 'qh_r8' && /ns 101/.test(r.code)), r201 = direct.find(r => r.check === 'qh_r8' && /ns 201/.test(r.code));
+  r201.max_lambda.forEach((l, i) => { if (Math.abs(l) > 1e-4) assert.ok(Math.abs(l / r101.max_lambda[i] - 1) < 0.05, 'settled in VMEC radial grid'); });
+  for (const r of runs) if (r.code === 'VMEC++ then DESC ballooning') assert.ok(r.unreliable, 'refitted VMEC results must carry the warning');
 });
