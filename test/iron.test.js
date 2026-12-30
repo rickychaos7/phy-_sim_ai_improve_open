@@ -44,3 +44,12 @@ test('a ball past the Curie point is not pulled; a hot one is pulled less', asyn
   const cold = pull(20), hot = pull(600), past = pull(850);
   assert.ok(cold > 0.5, `${cold}`); assert.ok(Math.abs(hot / cold - ironJs(600) / ironJs(20)) < 0.02, `${hot / cold}`); assert.ok(Math.abs(past) < 1e-6 * cold, `${past}`);
 });
+
+test('the pull on steel is split half before and half after each step, so the error falls quickly as steps get shorter', async () => {
+  await RAPIER.init();
+  const { ironPull } = await import('../reality/physics.js');
+  const base = JSON.parse(readFileSync(new URL('../model/start.json', import.meta.url)));
+  const err = n => { const p = ironPull(RAPIER, { ...base, substeps: n }); return Math.max(...p.map(([a, b]) => Math.abs(a / b - 1))); };
+  const e1 = err(1), e2 = err(2), e4 = err(4);
+  assert.ok(e1 < 0.005 && e2 < e1 / 3 && e4 < e2 / 2, `${e1} ${e2} ${e4}`);
+});

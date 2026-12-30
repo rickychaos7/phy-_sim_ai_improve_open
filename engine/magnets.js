@@ -135,7 +135,8 @@ export class Magnets {
     for (const c of this.coils) if (c.resistance !== undefined) for (const m of this.magnets) { const x = arr(m.body.translation()), v = Math.hypot(...arr(m.body.linvel())), d = Math.hypot(...add(x, c.pos, -1)); if (d < 8 * c.radius + v / 60) n = Math.max(n, Math.ceil(v / 60 / (c.radius / this.resolution))); }
     return n;
   }
-  after(dt) { this.induced(dt); } // after the bodies have moved, so the change of flux belongs to this step
+  after(dt) { this.induced(dt); this.ironPull(); } // after the bodies have moved, so the change of flux belongs to this step
+  ironPull() { this.live ??= []; for (const body of this.iron) { if (!body.isDynamic() || this.sim.held?.has(body.handle)) continue; const { r } = this.sim.made.get(body.handle), x = arr(body.translation()), m = ironMoment(this.field(x), r, this.sim.heat?.at(body) ?? 20); this.sim.push(body, this.slope(x, m, r * 0.02).map(v => v / 2)); } }
   before(dt) {
     this.currents(dt);
     const sim = this.sim, place = b => { const t = b.translation(), q = b.rotation(); return { x: arr(t), q: [q.x, q.y, q.z, q.w] }; };
@@ -149,8 +150,11 @@ export class Magnets {
     const fixedC = this.coils.filter(c => !this.closed(c) && c.current); // closed circuits push magnets in currents(), together with their own currents
     if (this.coils.length) for (const l of this.live) for (const s of l.at) { const h = 1e-3 * this.coils[0].radius, B = this.coils.reduce((t, c) => c.current ? add(t, loopField(c.pos, c.axis, c.radius, c.current, s)) : t, O), f = [0, 1, 2].map(i => { const u = [...s], w = [...s]; u[i] += h; w[i] -= h; return fixedC.reduce((t, c) => t + dot(l.m, loopField(c.pos, c.axis, c.radius, c.current, u)) - dot(l.m, loopField(c.pos, c.axis, c.radius, c.current, w)), 0) / (2 * h); }); push(l, f, s, cross(l.m, B)); }
     // Steel becomes a magnet itself wherever there is a field, up to saturation, less when hot, not at all past 770 °C.
+    // Half the pull before the step and half after it, where the ball has got to (velocity Verlet): with the whole pull
+    // at the start, the ball runs ahead of the exact motion when the pull grows fast (0.7% with one step per frame).
+    // A steel ball that is a bar piece takes the whole pull at once, in the bar's own equations.
     for (const body of this.iron) { const { r } = sim.made.get(body.handle), x = arr(body.translation()), m = ironMoment(this.field(x), r, sim.heat?.at(body) ?? 20), f = this.slope(x, m, r * 0.02);
-      sim.push(body, f); for (const l of this.live) for (const s of l.at) push(l, dipoleForce(m, l.m, add(s, x, -1)), s, cross(l.m, dipoleField(m, add(s, x, -1)))); }
+      sim.push(body, sim.held?.has(body.handle) ? f : f.map(v => v / 2)); for (const l of this.live) for (const s of l.at) push(l, dipoleForce(m, l.m, add(s, x, -1)), s, cross(l.m, dipoleField(m, add(s, x, -1)))); }
     for (let i = 0; i < this.charges.length; i++) { const a = this.charges[i], x = arr(a.body.translation());
       for (let j = i + 1; j < this.charges.length; j++) { const b = this.charges[j], r = add(arr(b.body.translation()), x, -1), d = Math.hypot(...r), k = COULOMB * a.q * b.q / d ** 3, f = r.map(v => v * k); sim.push(b.body, f); sim.push(a.body, f.map(v => -v)); }
       if (this.coils.length || this.live.length) sim.push(a.body, cross(arr(a.body.linvel()), this.field(x)).map(v => v * a.q)); }

@@ -134,6 +134,19 @@ function heldBar(R, m, T, { pin = false, n = 10, L = 1, h = 0.05, load = 0, fram
   const N = -mean(b.links.map(l => l.N)), sag = mean(d.slice(-60)); w.free(); return { N, sag };
 }
 function heldPush(R, m) { return [50, 80].map(T => { const e = expansion('steel', T); return [heldBar(R, m, T).N, 200e9 * 0.05 * 0.05 * e / (1 + e)]; }); }
+// Short thick steel beams also bend by shear. Exact answers (Timoshenko): a cantilever with an end load drops
+// P L^3 / (3 E I) + P L / (k G A), a beam on pins loaded in the middle P L^3 / (48 E I) + P L / (4 k G A), with k = 5/6
+// for a rectangle (Haukaas, "Timoshenko Beam Elements"). Loads rise slowly and stay elastic (stress about 50 MPa).
+export function thick(R, m, { L, h, n, pin = false, frames = 240 }) {
+  const w = new SimWorld(R, m, { gravity: 0 }), wd = 0.05, A = wd * h, I = wd * h ** 3 / 12, t = MATERIALS.steel, E = t.E, G = E / (2 * (1 + t.nu)), P = 50e6 * wd * h * h / 6 / (pin ? L / 4 : L);
+  const b = w.bars.add({ from: [0, 0, 0], to: [L, 0, 0], width: wd, height: h, material: 'steel', pieces: n, a: { body: w.add({ size: V(0.05, 0.05, 0.05), pos: V(-0.06, 0, 0), fixed: true }), pin }, b: pin ? { body: w.add({ size: V(0.05, 0.05, 0.05), pos: V(L + 0.06, 0, 0), fixed: true }), pin } : undefined, damping: 0.002 });
+  const B = b.bodies[pin ? (n - 1) / 2 : n - 1], tip = () => { const q = B.rotation(), s = pin ? 0 : L / n / 2; return [(1 - 2 * (q.y * q.y + q.z * q.z)) * s, 2 * (q.x * q.y + q.w * q.z) * s]; };
+  w.loads.push(() => { const f = Math.min(1, w.time / 2); w.push(B, [0, -P * f, 0], [0, 0, -P * f * tip()[0]]); }); // a sudden load makes a stress wave that bends finely cut bars for good
+  run(w, frames); const y = -(B.translation().y + tip()[1]), yielded = w.bars.links.some(l => l.strain > 0); w.free();
+  const bend = pin ? P * L ** 3 / (48 * E * I) : P * L ** 3 / (3 * E * I), shear = (pin ? P * L / 4 : P * L) / (5 / 6 * G * A);
+  return { y, exact: bend + shear, euler: bend, yielded };
+}
+
 export function bow(R, m, n = 16) {
   const L = 1, h = 0.02, I = 0.05 * h ** 3 / 12, euler = Math.PI ** 2 * 200e9 * I / (L * L), load = 48 * 200e9 * I * (L / 4000) / L ** 3, o = { pin: true, n, L, h, load, frames: 600 };
   const d0 = heldBar(R, m, 20, o).sag, warm = s => { let T = 20; while (expansion('steel', T) < s * euler / (200e9 * 0.05 * h)) T += 0.001; return T; };
@@ -167,6 +180,7 @@ const PIPE = [[1, 12.1, 1.76, 0.0687], [1.5, 17.9, 2.36, 0.1045], [2, 23.8, 3.23
 export const PHYSICS = [
   { topic: 'Bending', name: 'Steel ruler with weights on its tip', unit: 'm of drop', measured: true, limit: 0.05, run: (R, m) => RULER.map(([F, y]) => [ruler(R, m, F), y]) },
   { topic: 'Bending', name: 'Vibrating steel bar', unit: 'per second', measured: true, limit: 0.08, run: (R, m) => [[hum(R, m), 31.9]] },
+  { topic: 'Bending', name: 'Short thick steel beams: end-loaded and on pins (shear, Timoshenko)', unit: 'm of drop', limit: 0.005, run: (R, m) => [thick(R, m, { L: 0.3, h: 0.1, n: 16 }), thick(R, m, { L: 0.4, h: 0.1, n: 9, pin: true }), thick(R, m, { L: 0.5, h: 0.05, n: 16 })].map(r => [r.y, r.exact]) },
   { topic: 'Bending', name: 'Load that breaks wood and glass, or bends steel for good', unit: 'N', limit: 0.04, run: (R, m) => [['wood', 0.03], ['glass', 0.02], ['steel', 0.02]].map(([k, h]) => snap(R, m, k, h)) },
   { topic: 'Heat', name: 'Hot thermometer cooling in a vacuum', unit: 'times its speed at 80 °C', measured: true, limit: 0.05, run: (R, m) => { const base = glow(R, m, 80); return COOLING.slice(0, -1).map(([T, v]) => [glow(R, m, T) / base, v / 1.74]); } },
   { topic: 'Heat', name: 'Heat made by a skidding box', unit: 'J', limit: 0.01, run: (R, m) => [[skid(R, m), 180]] },

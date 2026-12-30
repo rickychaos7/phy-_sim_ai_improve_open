@@ -45,11 +45,33 @@
   "limit": 0.08,
   "pairs": [
    [
-    30.08,
+    30.07,
     31.9
    ]
   ],
-  "error": 0.0572
+  "error": 0.0574
+ },
+ {
+  "topic": "Bending",
+  "name": "Short thick steel beams: end-loaded and on pins (shear, Timoshenko)",
+  "unit": "m of drop",
+  "measured": false,
+  "limit": 0.005,
+  "pairs": [
+   [
+    0.0001626,
+    0.000163
+   ],
+   [
+    0.00007967,
+    0.00007967
+   ],
+   [
+    0.0008396,
+    0.0008398
+   ]
+  ],
+  "error": 0.0009
  },
  {
   "topic": "Bending",
@@ -289,15 +311,15 @@
   "limit": 0.012,
   "pairs": [
    [
-    66370,
+    66300,
     65800
    ],
    [
-    66160,
+    66090,
     65800
    ]
   ],
-  "error": 0.0071
+  "error": 0.0061
  },
  {
   "topic": "Water",
@@ -572,10 +594,10 @@
   "name": "Steel ball pulled by a strong coil (saturated steel)",
   "unit": "m/s",
   "measured": false,
-  "limit": 0.02,
+  "limit": 0.005,
   "pairs": [
    [
-    6.784,
+    6.785,
     6.783
    ],
    [
@@ -583,7 +605,7 @@
     15.89
    ]
   ],
-  "error": 0.0001
+  "error": 0.0003
  },
  {
   "topic": "Magnets",
