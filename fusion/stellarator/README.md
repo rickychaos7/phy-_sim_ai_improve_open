@@ -252,17 +252,33 @@ What this says:
 
 Not tested: global (kink) modes, finer DESC resolution (resolution 10 runs out of memory here), turbulence, and magnets for these shapes. **Next:** design coils for `qh_r8` at 3% with `coils.py` (virtual casing), follow fast helium in it, and try a reshape that targets 85 to 95% of the radius at 3% to clear the last unstable edge.
 
+## Fast helium over its whole slowing-down time, with collisions (Dec 29, 2026)
+
+Until now fast helium was followed for only 0.01 s without collisions. Real 3.5 MeV helium takes about 0.1 to 0.2 s to slow down, and collisions both drain its energy and turn it, which can knock a trapped particle onto an orbit that leaves. New `slowing.py` adds the standard collision physics (speed lost to electrons and ions, Stix 1972; pitch-angle scattering on ions, Monte Carlo rule of Boozer and Kuo-Petravic 1981) and `alphas_slow.py` alternates it with SIMSOPT's collisionless orbit tracer every 2 ms, from birth (spread by the D-T fusion rate) until a particle leaves (lost) or falls below 100 keV (kept). Other sizes are reached by rescaling (an orbit in a field scaled by length L and strength K is the orbit of a particle with L*K times the charge, with time stretched by L).
+
+Checks of the collision part (`test_slowing.py`, exact or textbook): critical energy 32.8 times the electron temperature against the textbook 33 (14.8 A [sum n Z^2/(n_e A)]^(2/3)), slowing-down time within 1% of Wesson's formula, energy steps compose exactly, and the random turning gives the exact Legendre decay rates (first and second order) to 0.3%, settled for 2 ms and 0.5 ms steps.
+
+| Plasma | Size (R, minor radius, field) | Profiles | Helium lost before slowing down | Published (code ANTS) |
+|---|---|---|---|---|
+| QH5, 5% pressure (Landreman, Buller and Drevlak 2022) | 11.1 m, 1.70 m, 5.86 T | as the paper: n_D = n_T = 2e20 (1 - s^5), T = 12 keV (1 - s) | 0 of 400 (under 0.75% at 95% confidence) | "about 2% or less"; QH shapes below ITER's ~1% |
+| Champion's QH plasma (no pressure), at the champion's size | 13.8 m, 1.73 m, 7.05 T | same shapes scaled to the champion's averages (2.23e20, 6.55 keV) | 0 of 400 (under 0.75%) | |
+| QH5 at half size | 5.5 m, 0.85 m, 5.86 T | as the paper | 1 of 300 (0.3%; 0.07% of the energy) | |
+| QH5 at quarter size | 2.8 m, 0.43 m, 5.86 T | as the paper | 0 of 120 with 2 ms kicks; 4 of 120 (3%, 0.3% of the energy) with 1 ms kicks | |
+
+What this means: helium confinement over the full slowing-down time, collisions included, is not the problem for these QH shapes, and the published result is reproduced with an independent method (our tracer and collision model against the ANTS code). Even at half size the losses stay well under 1%; at quarter size (R 2.8 m) losses of a few per cent begin to appear. The two kick lengths disagree there (0 against 4 of 120, the same births): that could be chance (about a 1-in-10 result if the true loss is 2%), but step convergence has not been shown where losses occur, so small-size numbers are rough. Caveats: the champion's helium was followed in the plasma computed without pressure (the plant assumes 4%, and the QH plasma is not stable there: see above); energy diffusion, electron deflection, the electric field, and coil build errors are left out; Boozer angles at birth are uniform, not weighted by volume; and 100 keV as "thermalised" (losses below it were not counted). Each case is 300 to 400 particles, so losses below about 0.5% cannot be resolved.
+
 ## What is not tested
 
 - Global (kink) stability. The Mercier test (Dec 24) is failed by both published QH plasma shapes at plant pressure; a reshaped one passes from 15% of the radius outward (Dec 25) but has no magnets yet. Ballooning (Dec 26, corrected Dec 28): the champion's shape fails everywhere; the reshaped ones fail in their outer part at 4% and only at the edge (90 to 95% of the radius) at 3%, in two codes. The 4% pressure limit is still assumed for all.
 - Turbulence. Confinement uses the ISS04 fit to past stellarators.
 - Buckling, gravity, cooling shrinkage, welds and fatigue in the steel, and how far the whole ring moves.
 - Magnetic islands from coil errors, coil current errors, the exhaust, and openings for pipes and maintenance. (Coil shape and placement errors: Dec 24.)
-- Fast helium was followed for 0.01 s without collisions. It takes longer than that to slow down, so real losses would be higher.
+- Fast helium with collisions over the whole slowing-down time (Dec 29) was followed only in the plasma without pressure for the champion, without coil build errors, and with 300 to 400 particles.
 
 ## Files
 
 - `coils.py`, `scan.py` design magnets (`rmax` limits how far coils swing out, `hold_field` keeps the plasma field strong; `test_coils.py` checks both); `tradeoff.py` re-shapes a set for less energy or force; `add.py` puts new sets into `magnets.json`; `search.js` finds the best chance per width (`node fusion/stellarator/search.js id 30,40 300 1.5`); `alphas.py`, `test_all.py` follow fast helium in the coils' field, `alphas_eq.py` in a full-pressure equilibrium; `peak.py` finds the field at the magnets; `energy.py` the stored energy; `frame.py` the steel; `collect.py` gathers it into `magnets.json` and `shapes.json`. Set `SIMSOPT_FILES` to SIMSOPT's `tests/test_files` folder (and `COILSETS` for `energy.py`). Full-pressure shapes (`coils.FULL_PRESSURE`) also need the `virtual_casing` package, and `alphas_eq.py` needs `booz_xform`. `collect.py` still has paths from the first machine; the first 17 sets were not saved.
+- `slowing.py` has the collision physics for fast helium (`test_slowing.py` checks it, no SIMSOPT needed); `alphas_slow.py` follows helium with collisions until it slows down or leaves (`test_alphas_slow.py`; results in `alphas_slow.jsonl`; needs `booz_xform`).
 - `balloon_vmec.py` runs the ideal-ballooning test straight on a VMEC file (no refit; needs SIMSOPT); `refit_check.py` shows how far a VMEC file refitted into DESC is from force balance.
 - `ballooning.py` runs DESC's ideal-ballooning test (results in `ballooning.jsonl`; `ballooning_qh4.py` solves the champion's shape at 4% for it). `ballooning_qh.py` reshapes a plasma for ballooning as well as Mercier (`shapes/input.qh_b8_ballooning_beta4` is its result).
 - `stability.py` runs the Mercier test with DESC (`test_stability.py` checks it against VMEC); `stable_qh.py` reshapes a QH plasma to pass it and re-checks at finer resolution, `vmec_check.py` repeats the test in VMEC++ (results in `stable_qh.jsonl`); `errors.py` builds the coils slightly wrong at random (results in `coilsets/errors.jsonl`).

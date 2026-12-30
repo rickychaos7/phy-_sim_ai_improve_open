@@ -16,6 +16,7 @@
   "mercier": "The QH plasma shape fails the Mercier test at 2-5% pressure on the whole radius (DESC, Dec 24; stability.jsonl). The chance above assumes a stable plasma.",
   "ballooning_stable": false,
   "ballooning": "The QH plasma shape is also unstable to ideal ballooning modes on every surface tested (20-90% of the radius) at 4% pressure (DESC, Dec 26; ballooning.jsonl). The chance above assumes a stable plasma.",
-  "coil_build_tolerance": "About 1 cm on this 13.8 m ring: 14 mm random errors lose up to 1% of fast helium in 0.01 s, 28 mm lose 3-4% (errors.py, coilsets/errors.jsonl)."
+  "coil_build_tolerance": "About 1 cm on this 13.8 m ring: 14 mm random errors lose up to 1% of fast helium in 0.01 s, 28 mm lose 3-4% (errors.py, coilsets/errors.jsonl).",
+  "fast_helium_slowing": "0 of 400 helium nuclei lost over their whole slowing-down time with collisions, at the champion's size and field (alphas_slow.py, Dec 29; alphas_slow.jsonl). Followed in the plasma computed without pressure, without coil errors; under 0.75% at 95% confidence."
  }
 }
