@@ -33,6 +33,15 @@ function volumePoints(m) { // in the body's own frame, with weights that add up 
   if (!m.size) return [[O, 1]]; // a ball's outside field is exactly that of one small magnet in its middle
   const out = []; for (const [u, wu] of GAUSS) for (const [v, wv] of GAUSS) for (const [w, ww] of GAUSS) out.push([[u * m.size[0], v * m.size[1], w * m.size[2]], wu * wv * ww / 8]); return out;
 }
+// Soft iron and steel. Below saturation a ball's own magnetism cancels the field inside it (very easily magnetised
+// metal: moment = 3 x volume x B / mu0); it can never pass the saturation polarisation Js. Iron at 25 °C: Js = 2.15 T,
+// losing it all at the Curie point, 770 °C (table 3 of the University of Birmingham notes "Magnetic Materials
+// Background 5: Properties"). In between, Js follows Weiss's mean-field law for spin 1/2, j = tanh(j Tc / T) in
+// kelvin, scaled to 2.15 T at 25 °C: a textbook law, not a measured curve (it is known to be rough near the Curie point).
+export const IRON = { Js: 2.15, curie: 770, at: 25 };
+function weiss(TC) { const t = (TC + 273.15) / (IRON.curie + 273.15); if (t >= 1) return 0; let lo = 0, hi = 1; for (let i = 0; i < 60; i++) { const j = (lo + hi) / 2; j - Math.tanh(j / t) > 0 ? hi = j : lo = j; } return (lo + hi) / 2; }
+export const ironJs = (TC = 20) => IRON.Js * weiss(TC) / weiss(IRON.at);
+export function ironMoment(B, r, TC = 20) { const V = 4 / 3 * Math.PI * r ** 3, b = Math.hypot(...B); if (!b) return [0, 0, 0]; const m = Math.min(3 * b, ironJs(TC)) * V / MU0; return B.map(v => v * m / b); }
 export function mutual(a, r, z) { const m = 4 * a * r / ((a + r) ** 2 + z * z), [K, E] = agm(m), k = Math.sqrt(m); return MU0 * Math.sqrt(a * r) * ((2 / k - k) * K - 2 / k * E); }
 
 export class Magnets {
@@ -139,8 +148,8 @@ export class Magnets {
     }
     const fixedC = this.coils.filter(c => !this.closed(c) && c.current); // closed circuits push magnets in currents(), together with their own currents
     if (this.coils.length) for (const l of this.live) for (const s of l.at) { const h = 1e-3 * this.coils[0].radius, B = this.coils.reduce((t, c) => c.current ? add(t, loopField(c.pos, c.axis, c.radius, c.current, s)) : t, O), f = [0, 1, 2].map(i => { const u = [...s], w = [...s]; u[i] += h; w[i] -= h; return fixedC.reduce((t, c) => t + dot(l.m, loopField(c.pos, c.axis, c.radius, c.current, u)) - dot(l.m, loopField(c.pos, c.axis, c.radius, c.current, w)), 0) / (2 * h); }); push(l, f, s, cross(l.m, B)); }
-    // Steel becomes a magnet itself wherever there is a field (a ball of easily magnetised metal).
-    for (const body of this.iron) { const { r } = sim.made.get(body.handle), x = arr(body.translation()), B = this.field(x), m = B.map(v => 4 * Math.PI * r ** 3 / MU0 * v), f = this.slope(x, m, r * 0.02);
+    // Steel becomes a magnet itself wherever there is a field, up to saturation, less when hot, not at all past 770 °C.
+    for (const body of this.iron) { const { r } = sim.made.get(body.handle), x = arr(body.translation()), m = ironMoment(this.field(x), r, sim.heat?.at(body) ?? 20), f = this.slope(x, m, r * 0.02);
       sim.push(body, f); for (const l of this.live) for (const s of l.at) push(l, dipoleForce(m, l.m, add(s, x, -1)), s, cross(l.m, dipoleField(m, add(s, x, -1)))); }
     for (let i = 0; i < this.charges.length; i++) { const a = this.charges[i], x = arr(a.body.translation());
       for (let j = i + 1; j < this.charges.length; j++) { const b = this.charges[j], r = add(arr(b.body.translation()), x, -1), d = Math.hypot(...r), k = COULOMB * a.q * b.q / d ** 3, f = r.map(v => v * k); sim.push(b.body, f); sim.push(a.body, f.map(v => -v)); }

@@ -569,6 +569,24 @@
  },
  {
   "topic": "Magnets",
+  "name": "Steel ball pulled by a strong coil (saturated steel)",
+  "unit": "m/s",
+  "measured": false,
+  "limit": 0.02,
+  "pairs": [
+   [
+    6.784,
+    6.783
+   ],
+   [
+    15.89,
+    15.89
+   ]
+  ],
+  "error": 0.0001
+ },
+ {
+  "topic": "Magnets",
   "name": "Magnet floating above a magnet",
   "unit": "m",
   "measured": false,

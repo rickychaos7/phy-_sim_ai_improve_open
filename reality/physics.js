@@ -88,6 +88,18 @@ function bottle(R, m) { // widest angle, in degrees, at which a charged particle
   for (let i = 0; i < 6; i++) { const mid = (lo + hi) / 2, p = mid * Math.PI / 180; M.ions = []; const q = M.ion({ pos: [0, 0, 0], vel: [50 * Math.sin(p), 50 * Math.cos(p), 0], charge: 2e4, mass: 1 }); let out = false; for (let k = 0; k < 60 && !out; k++) { M.fly(1 / 480); out = Math.abs(q.x[1]) > 1.05; } out ? lo = mid : hi = mid; }
   w.free(); return [(lo + hi) / 2, real];
 }
+// A 1 cm steel ball let go on the axis of a big coil (4 m across, 5 T in the middle), 3 m from its middle, where the
+// field (0.85 T and rising as it falls in) saturates it. Exact answer: its speed from m z'' = (Js / mu0) V dB/dz with
+// the exact on-axis field, integrated finely here. Without saturation the old model pulled 1.2 to 3 times too hard.
+export function ironPull(R, m, frames = [3, 6]) {
+  const a = 2, I = 2 * a * 5 / MU0, r = 0.01, mass = 7800 * 4 / 3 * Math.PI * r ** 3, z0 = 3;
+  const w = new SimWorld(R, m, { gravity: 0 }), M = new Magnets(w); M.coil({ pos: [0, 0, 0], radius: a, current: I });
+  const b = w.add({ size: r, pos: V(0, z0, 0), mass }); M.steel(b);
+  const got = []; for (let i = 1; i <= Math.max(...frames); i++) { w.frame(); if (frames.includes(i)) got.push(-b.linvel().y); } w.free();
+  const acc = z => 2.15 / MU0 * (mass / 7800) * 3 * MU0 * I * a * a * z / (2 * (a * a + z * z) ** 2.5) / mass; // pull towards the middle
+  let z = z0, v = 0; const h = 1e-5, out = []; for (let k = 1, t = 0; k <= Math.max(...frames); k++) { while (t < k / 60 - 1e-12) { const f = (zz, vv) => [vv, -acc(zz)], k1 = f(z, v), k2 = f(z + h / 2 * k1[0], v + h / 2 * k1[1]), k3 = f(z + h / 2 * k2[0], v + h / 2 * k2[1]), k4 = f(z + h * k3[0], v + h * k3[1]); z += h / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]); v += h / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]); t += h; } if (frames.includes(k)) out.push(-v); }
+  return got.map((g, i) => [g, out[i]]);
+}
 // A disc-shaped stack: a cylinder magnet 15 mm across and 15 mm long dropped from rest down a plastic tube through a
 // flat coil of thin wire (0.25 mm), 20 turns in one layer or 40 in two, wound on a 24 mm spool; the voltage is read
 // without drawing current. Returns peak-to-peak voltage (per tesla of the magnet's strength) and ms between the peaks.
@@ -171,6 +183,7 @@ export const PHYSICS = [
   { topic: 'Magnets', name: 'Magnets falling in a copper pipe', unit: 'm/s', measured: true, limit: 0.08, run: (R, m) => PIPE.map(p => [pipe(R, m, p), p[3]]) },
   { topic: 'Magnets', name: 'Magnet dropped through a coil: time between the voltage peaks', unit: 'ms', measured: true, limit: 0.02, run: dropTimes },
   { topic: 'Magnets', name: 'Magnet dropped through a coil: peak-to-peak voltage (strength fitted on one drop)', unit: 'V', measured: true, limit: 0.025, run: dropVolts },
+  { topic: 'Magnets', name: 'Steel ball pulled by a strong coil (saturated steel)', unit: 'm/s', limit: 0.005, run: (R, m) => ironPull(R, m) },
   { topic: 'Magnets', name: 'Magnet floating above a magnet', unit: 'm', limit: 0.01, run: (R, m) => [hover(R, m)] },
   { topic: 'Magnets', name: 'Escape angle of a magnetic bottle', unit: '°', limit: 0.05, run: (R, m) => [bottle(R, m)] },
 ];
