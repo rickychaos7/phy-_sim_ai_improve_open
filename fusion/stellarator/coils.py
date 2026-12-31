@@ -24,13 +24,24 @@ SHAPES = {'QA': 'input.LandremanPaul2021_QA', 'QH': 'input.LandremanPaul2021_QH_
 # cancel the plasma's own field through the boundary instead of making zero field through it.
 # QH5: four-fold quasi-helical plasma at 5% average pressure, aspect 6.5, with its self-consistent bootstrap
 # current (Landreman, Buller and Drevlak, Phys. Plasmas 29, 082501 (2022), arXiv 2205.02914).
-FULL_PRESSURE = {'QH5': 'wout_20220102-01-053-003_QH_nfp4_aspect6p5_beta0p05_iteratedWithSfincs_reference.nc'}
+# QHR3: our own reshaped QH plasma (shapes/input.qh_r8_stable_beta4, Dec 25) at 3% pressure (PRES_SCALE 0.75, saved as
+# shapes/input.qh_r8_stable_beta3), the pressure at which it is ballooning-stable out to 80% of the radius (Dec 28).
+# No plasma current. Its VMEC file is not kept in the repository: make it with VMEC++ (see the README) and put it in
+# SIMSOPT_FILES or in the folder named by WOUTS.
+FULL_PRESSURE = {'QH5': 'wout_20220102-01-053-003_QH_nfp4_aspect6p5_beta0p05_iteratedWithSfincs_reference.nc',
+                 'QHR3': 'wout_qh_r8_beta3.nc'}
+
+
+def wout(shape):
+    for d in (os.environ.get('WOUTS', ''), FILES):
+        if d and os.path.exists(os.path.join(d, FULL_PRESSURE[shape])): return os.path.join(d, FULL_PRESSURE[shape])
+    return os.path.join(FILES, FULL_PRESSURE[shape])
 TOTAL = 4e6  # sum of all coil currents for full-pressure shapes, in A at 1 m (sets the field scale, about 0.64 T)
 
 
 def surface(shape, nphi=32, ntheta=32, range='half period'):
     if shape in FULL_PRESSURE:
-        s = SurfaceRZFourier.from_wout(f'{FILES}/{FULL_PRESSURE[shape]}', range=range, nphi=nphi, ntheta=ntheta)
+        s = SurfaceRZFourier.from_wout(wout(shape), range=range, nphi=nphi, ntheta=ntheta)
     else:
         s = SurfaceRZFourier.from_vmec_input(f'{FILES}/{SHAPES[shape]}', range=range, nphi=nphi, ntheta=ntheta)
     s.x = s.x / s.get_rc(0, 0)  # major radius 1
@@ -47,7 +58,7 @@ def target(shape, nphi=32, ntheta=32):
     if shape not in FULL_PRESSURE: return None
     if (shape, nphi, ntheta) not in _TARGETS:
         from simsopt.mhd import VirtualCasing, Vmec
-        f = f'{FILES}/{FULL_PRESSURE[shape]}'; v = Vmec(f)
+        f = wout(shape); v = Vmec(f)
         vc = VirtualCasing.from_vmec(f, src_nphi=80, trgt_nphi=nphi, trgt_ntheta=ntheta)
         R0 = SurfaceRZFourier.from_wout(f).get_rc(0, 0)  # amps scale with size at fixed field
         _TARGETS[(shape, nphi, ntheta)] = np.array(vc.B_external_normal) * TOTAL / (v.external_current() / R0)
