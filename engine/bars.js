@@ -5,7 +5,7 @@
 // acceleration method), so stiff steel stays calm at ordinary step sizes. Large
 // bends are handled by measuring each beam in a frame that turns with it. Rapier
 // then deals with whatever the pieces hit.
-import { MATERIALS, hotSteel } from './materials.js';
+import { MATERIALS, hotSteel, expansion, stainlessStiffness } from './materials.js';
 
 export const rotate = ([x, y, z, w], [a, b, c]) => { const p = 2 * (y * c - z * b), q = 2 * (z * a - x * c), r = 2 * (x * b - y * a); return [a + w * p + y * r - z * q, b + w * q + z * p - x * r, c + w * r + x * q - y * p]; };
 export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -40,7 +40,7 @@ export class Bars {
       bodies.push(body);
     }
     const bar = { bodies, material, width, height, length: L, h, links: [] };
-    const beam = { A: width * height, Iz: width * height ** 3 / 12, Iy: height * width ** 3 / 12, cy: height / 2, cz: width / 2, m, damping, bar, material };
+    const beam = { A: width * height, As: 5 / 6 * width * height, Iz: width * height ** 3 / 12, Iy: height * width ** 3 / 12, cy: height / 2, cz: width / 2, m, damping, bar, material };
     // torsion constant of a rectangle (Roark's formula)
     const [s, l] = [Math.min(width, height), Math.max(width, height)]; beam.J = l * s ** 3 * (1 / 3 - 0.21 * s / l * (1 - s ** 4 / (12 * l ** 4)));
     for (let i = 1; i < pieces; i++) this.link(bodies[i - 1], [0, 0, 0], bodies[i], [0, 0, 0], q, beam);
@@ -51,7 +51,7 @@ export class Bars {
   local(body, p) { const t = arr(body.translation()), r = body.rotation(); return rotate([-r.x, -r.y, -r.z, r.w], p.map((v, i) => v - t[i])); }
   link(a, oa, b, ob, q, beam, pin = null) {
     const ra = this.q(a), rb = this.q(b), pa = this.end(a, ra, oa), pb = this.end(b, rb, ob), L = Math.hypot(...pb.map((v, i) => v - pa[i]));
-    const l = { ...beam, a, b, oa, ob, qa: mulq(conj(ra), q), qb: mulq(conj(rb), q), L, pin: pin || null, ta: [0, 0, 0], tb: [0, 0, 0], strain: 0, load: 0 };
+    const l = { ...beam, a, b, oa, ob, qa: mulq(conj(ra), q), qb: mulq(conj(rb), q), L, T0: this.temp(a, b), grow: 1, pin: pin || null, ta: [0, 0, 0], tb: [0, 0, 0], strain: 0, load: 0 };
     this.links.push(l); beam.bar.links.push(l); this.sim.ignore(a, b); // joined parts overlap when bent, so they must not collide
     this.dirty = true; return l;
   }
@@ -72,7 +72,14 @@ export class Bars {
     this.start = new Int32Array(n + 1); for (let i = 0; i < n; i++) this.start[i + 1] = this.start[i] + i - this.first[i] + 1;
     this.K = new Float64Array(this.start[n]); this.old = null; this.dirty = false;
   }
-  stiff(l) { const T = this.sim.heat?.at(l.a) ?? 20, U = this.sim.heat?.at(l.b) ?? T, h = l.m.iron ? hotSteel(Math.max(T, U)) : null; l.soft = h; return l.m.E * (h?.stiffness ?? 1); }
+  made(bar) { for (const l of bar.links) l.T0 = this.temp(l.a, l.b); } // say a bar was made at its present temperature, so it starts unstrained
+  temp(a, b) { const T = this.sim.heat?.at(a) ?? 20, U = this.sim.heat?.at(b) ?? T; return (T + U) / 2; }
+  // Hot steel is softer and weaker (EN 1993-1-2), and every material with a known law gets longer when hot: the
+  // beam's natural length follows its average temperature, measured from the temperature it was made at.
+  stiff(l) {
+    const T = this.sim.heat?.at(l.a) ?? 20, U = this.sim.heat?.at(l.b) ?? T, h = l.m.iron ? hotSteel(Math.max(T, U)) : l.material === 'stainless' ? { strength: 1, stiffness: stainlessStiffness((T + U) / 2) } : null; l.soft = h;
+    l.grow = (1 + expansion(l.material, (T + U) / 2)) / (1 + expansion(l.material, l.T0 ?? 20)); return l.m.E * (h?.stiffness ?? 1);
+  }
 
   // Pull of every beam on its two ends, for given places and turns. With K, also how fast it changes.
   pull(X, Q, F, K) {
@@ -84,10 +91,15 @@ export class Bars {
       const ya = rotate(fa, [0, 1, 0]), yb = rotate(fb, [0, 1, 0]); let ey = l.pin === 'a' ? yb : l.pin === 'b' ? ya : ya.map((v, i) => v + yb[i]);
       const s = dot(ey, ex); ey = unit(ey.map((v, i) => v - s * ex[i])); const ez = cross(ex, ey), e = conj(frameQuat(ex, ey, ez));
       let ta = logq(mulq(e, fa)).map((v, i) => v - l.ta[i]), tb = logq(mulq(e, fb)).map((v, i) => v - l.tb[i]);
-      const Em = l.Em, G = Em / (2 * (1 + l.m.nu)), L = l.L, N = Em * l.A * (len - L) / L, kz = Em * l.Iz / L, ky = Em * l.Iy / L, kt = G * l.J / L; // a pinned end swings freely but does not roll
+      const Em = l.Em, G = Em / (2 * (1 + l.m.nu)), L = l.L * (l.grow ?? 1), N = Em * l.A * (len - L) / L, kz = Em * l.Iz / L, ky = Em * l.Iy / L, kt = G * l.J / L; // a pinned end swings freely but does not roll
+      // Shear (Timoshenko): a beam also bends by its cross-sections sliding past each other, which matters when it is
+      // short and thick. phi = 12 E I / (G As L^2), As = 5/6 of a rectangle's area (T. Haukaas, "Timoshenko Beam
+      // Elements", UBC, eqs. 9 and 12). Only the part of the bend that carries a shear force softens: the [1,1] part
+      // of the end moments by 1 / (1 + phi), a pinned beam by 1 / (1 + phi / 4). Pure bending, [1,-1], is unchanged.
+      const pz = l.As ? 12 * l.Iz / (G * l.As * L * L) * Em : 0, py = l.As ? 12 * l.Iy / (G * l.As * L * L) * Em : 0, sz = 1 / (1 + pz), sy = 1 / (1 + py), qz = 1 / (1 + pz / 4), qy = 1 / (1 + py / 4); l.sh = [sz, sy, qz, qy];
       let za, zb, wa, wb; // bending moments at both ends; a pinned end carries none
-      if (l.pin === 'a') { za = wa = 0; zb = 3 * kz * tb[2]; wb = 3 * ky * tb[1]; } else if (l.pin === 'b') { zb = wb = 0; za = 3 * kz * ta[2]; wa = 3 * ky * ta[1]; }
-      else { za = kz * (4 * ta[2] + 2 * tb[2]); zb = kz * (2 * ta[2] + 4 * tb[2]); wa = ky * (4 * ta[1] + 2 * tb[1]); wb = ky * (2 * ta[1] + 4 * tb[1]); }
+      if (l.pin === 'a') { za = wa = 0; zb = 3 * qz * kz * tb[2]; wb = 3 * qy * ky * tb[1]; } else if (l.pin === 'b') { zb = wb = 0; za = 3 * qz * kz * ta[2]; wa = 3 * qy * ky * ta[1]; }
+      else { const z = 3 * sz * (ta[2] + tb[2]), w = 3 * sy * (ta[1] + tb[1]); za = kz * (ta[2] - tb[2] + z); zb = kz * (tb[2] - ta[2] + z); wa = ky * (ta[1] - tb[1] + w); wb = ky * (tb[1] - ta[1] + w); }
       const T = kt * (tb[0] - ta[0]), Vy = (za + zb) / len, Vz = -(wa + wb) / len;
       Object.assign(l, { N, za, zb, wa, wb, T, ang: [ta, tb] });
       const f = [N * ex[0] - Vy * ey[0] - Vz * ez[0], N * ex[1] - Vy * ey[1] - Vz * ez[1], N * ex[2] - Vy * ey[2] - Vz * ez[2]];
@@ -106,10 +118,10 @@ export class Bars {
       const O = [0, 0, 0], neg = a => a.map(v => -v), mul = (a, k) => a.map(v => v * k), al = Em * l.A / L; spring(al, neg(ex), O, ex, O);
       if (kt) spring(kt, O, neg(ex), O, ex);
       if (N > 0) { spring(N / len, neg(ey), O, ey, O); spring(N / len, neg(ez), O, ez, O); }
-      for (const [k, side, axis, sg] of [[kz, ey, ez, 1], [ky, ez, ey, -1]]) { // chord turn = sideways movement / length
+      for (const [k, side, axis, sg, s1, s2] of [[kz, ey, ez, 1, l.sh[0], l.sh[2]], [ky, ez, ey, -1, l.sh[1], l.sh[3]]]) { // chord turn = sideways movement / length
         const c = mul(side, sg / len), cn = neg(c);
-        if (l.pin === 'a') spring(3 * k, c, O, cn, axis); else if (l.pin === 'b') spring(3 * k, c, axis, cn, O);
-        else { spring(k, O, mul(axis, 1), O, neg(axis)); spring(3 * k, mul(c, 2), axis, mul(cn, 2), axis); } // 4,2,2,4 = [1,-1]+3[1,1]
+        if (l.pin === 'a') spring(3 * s2 * k, c, O, cn, axis); else if (l.pin === 'b') spring(3 * s2 * k, c, axis, cn, O);
+        else { spring(k, O, mul(axis, 1), O, neg(axis)); spring(3 * s1 * k, mul(c, 2), axis, mul(cn, 2), axis); } // 4,2,2,4 = [1,-1]+3[1,1]; shear softens only the [1,1] part
       }
     }
   }

@@ -69,7 +69,7 @@ export function build(R, model, scene) {
   }
   const S = scene, hot = [...S.things, ...S.bars].some(t => t.temp !== undefined); let heat = null, magnets = null, water = null;
   if (hot) { heat = new Heat(sim, { speed: S.heatSpeed }); for (const { thing, body } of placed) if (thing.temp !== undefined) heat.set(body, thing.temp); }
-  const bars = S.bars.map(b => { const end = id => id ? { body: bodies.get(id), pin: b.pin } : undefined, bar = sim.bars.add({ ...b, a: end(b.a), b: end(b.b) }); if (heat && b.temp !== undefined) bar.bodies.forEach(o => heat.set(o, b.temp)); return bar; });
+  const bars = S.bars.map(b => { const end = id => id ? { body: bodies.get(id), pin: b.pin } : undefined, bar = sim.bars.add({ ...b, a: end(b.a), b: end(b.b) }); if (heat && b.temp !== undefined) { bar.bodies.forEach(o => heat.set(o, b.temp)); sim.bars.made(bar); } return bar; });
   if (S.coils.length || S.tubes.length || S.ions.length || S.things.some(t => t.magnet || t.charge)) {
     magnets = new Magnets(sim); S.coils.forEach(c => magnets.coil(c)); S.tubes.forEach(t => magnets.tube(t)); S.ions.forEach(i => magnets.ion({ ...i, mass: 1 }));
     for (const { thing, body } of placed) { if (thing.magnet) magnets.magnet(body, thing.magnet, thing.axis); else if (MATERIALS[thing.material]?.iron && !thing.fixed) magnets.steel(body); if (thing.charge) magnets.charge(body, thing.charge); }

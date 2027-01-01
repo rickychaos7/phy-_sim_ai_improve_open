@@ -45,11 +45,33 @@
   "limit": 0.08,
   "pairs": [
    [
-    30.08,
+    30.07,
     31.9
    ]
   ],
-  "error": 0.0572
+  "error": 0.0574
+ },
+ {
+  "topic": "Bending",
+  "name": "Short thick steel beams: end-loaded and on pins (shear, Timoshenko)",
+  "unit": "m of drop",
+  "measured": false,
+  "limit": 0.005,
+  "pairs": [
+   [
+    0.0001626,
+    0.000163
+   ],
+   [
+    0.00007967,
+    0.00007967
+   ],
+   [
+    0.0008396,
+    0.0008398
+   ]
+  ],
+  "error": 0.0009
  },
  {
   "topic": "Bending",
@@ -78,42 +100,42 @@
   "name": "Hot thermometer cooling in a vacuum",
   "unit": "times its speed at 80 °C",
   "measured": true,
-  "limit": 0.06,
+  "limit": 0.05,
   "pairs": [
    [
-    6.385,
+    6.256,
     6.144
    ],
    [
-    5.365,
+    5.274,
     5.063
    ],
    [
-    4.461,
+    4.399,
     4.253
    ],
    [
-    3.665,
+    3.624,
     3.506
    ],
    [
-    2.967,
+    2.942,
     2.81
    ],
    [
-    2.36,
+    2.346,
     2.23
    ],
    [
-    1.835,
+    1.828,
     1.736
    ],
    [
-    1.384,
+    1.381,
     1.322
    ]
   ],
-  "error": 0.0514
+  "error": 0.0407
  },
  {
   "topic": "Heat",
@@ -156,18 +178,206 @@
   "error": 0.0356
  },
  {
+  "topic": "Heat",
+  "name": "Middle of a hot ball cooled from outside",
+  "unit": "share of the starting difference",
+  "measured": false,
+  "limit": 0.01,
+  "pairs": [
+   [
+    0.9451,
+    0.9493
+   ],
+   [
+    0.6064,
+    0.6068
+   ],
+   [
+    0.8386,
+    0.8459
+   ],
+   [
+    0.249,
+    0.246
+   ]
+  ],
+  "error": 0.0066
+ },
+ {
+  "topic": "Heat",
+  "name": "Middle and average of hot boxes cooled from outside",
+  "unit": "share of the starting difference",
+  "measured": false,
+  "limit": 0.03,
+  "pairs": [
+   [
+    0.9701,
+    0.9795
+   ],
+   [
+    0.7794,
+    0.7777
+   ],
+   [
+    0.9139,
+    0.9335
+   ],
+   [
+    0.4912,
+    0.4771
+   ],
+   [
+    0.3626,
+    0.3992
+   ],
+   [
+    0.1617,
+    0.1614
+   ],
+   [
+    0.9988,
+    0.9931
+   ],
+   [
+    0.8659,
+    0.8649
+   ],
+   [
+    0.9962,
+    0.9773
+   ],
+   [
+    0.6642,
+    0.658
+   ],
+   [
+    0.8039,
+    0.7282
+   ],
+   [
+    0.3701,
+    0.3721
+   ],
+   [
+    0.9965,
+    0.9931
+   ],
+   [
+    0.9053,
+    0.9049
+   ],
+   [
+    0.9889,
+    0.9773
+   ],
+   [
+    0.7505,
+    0.7476
+   ],
+   [
+    0.7763,
+    0.7363
+   ],
+   [
+    0.4976,
+    0.4958
+   ]
+  ],
+  "error": 0.021
+ },
+ {
+  "topic": "Expansion",
+  "name": "Steel bar held at both ends, warmed: push on the ends",
+  "unit": "N",
+  "measured": false,
+  "limit": 0.001,
+  "pairs": [
+   [
+    184100,
+    184100
+   ],
+   [
+    371700,
+    371700
+   ]
+  ],
+  "error": 0
+ },
+ {
+  "topic": "Expansion",
+  "name": "Stainless steel bar held at both ends, cooled to -20 and -40 °C: pull on the ends (NIST fits)",
+  "unit": "N",
+  "measured": false,
+  "limit": 0.001,
+  "pairs": [
+   [
+    -309900,
+    -309900
+   ],
+   [
+    -466000,
+    -466000
+   ]
+  ],
+  "error": 0
+ },
+ {
+  "topic": "Expansion",
+  "name": "Slender steel bar on pins, warmed until it buckles (Euler)",
+  "unit": "N",
+  "measured": false,
+  "limit": 0.012,
+  "pairs": [
+   [
+    66300,
+    65800
+   ],
+   [
+    66090,
+    65800
+   ]
+  ],
+  "error": 0.0061
+ },
+ {
   "topic": "Water",
   "name": "Collapsing wall of water",
   "unit": "x √(g x height)",
   "measured": true,
-  "limit": 0.25,
+  "limit": 0.16,
   "pairs": [
    [
-    1.74,
+    1.68,
     1.47
    ]
   ],
-  "error": 0.1837
+  "error": 0.1426
+ },
+ {
+  "topic": "Water",
+  "name": "Sheet of water slowed by a smooth floor (law of the wall)",
+  "unit": "share of its speed lost",
+  "measured": false,
+  "limit": 0.015,
+  "pairs": [
+   [
+    0.02541,
+    0.0249
+   ],
+   [
+    0.0492,
+    0.04872
+   ],
+   [
+    0.07221,
+    0.07153
+   ],
+   [
+    0.09381,
+    0.09338
+   ]
+  ],
+  "error": 0.0111
  },
  {
   "topic": "Water",
@@ -177,19 +387,19 @@
   "limit": 0.08,
   "pairs": [
    [
-    0.1455,
+    0.1448,
     0.1503
    ],
    [
-    0.3329,
+    0.3337,
     0.3006
    ],
    [
-    0.4522,
+    0.4531,
     0.4259
    ]
   ],
-  "error": 0.0672
+  "error": 0.0703
  },
  {
   "topic": "Water",
@@ -199,11 +409,11 @@
   "limit": 0.05,
   "pairs": [
    [
-    1.227,
+    1.226,
     1.182
    ]
   ],
-  "error": 0.0383
+  "error": 0.0372
  },
  {
   "topic": "Moving air",
@@ -252,6 +462,228 @@
    ]
   ],
   "error": 0.0435
+ },
+ {
+  "topic": "Magnets",
+  "name": "Magnet dropped through a coil: time between the voltage peaks",
+  "unit": "ms",
+  "measured": true,
+  "limit": 0.02,
+  "pairs": [
+   [
+    11.63,
+    11.5
+   ],
+   [
+    11.68,
+    11.8
+   ],
+   [
+    9.503,
+    9.41
+   ],
+   [
+    9.539,
+    9.59
+   ],
+   [
+    8.229,
+    8.23
+   ],
+   [
+    8.261,
+    8.34
+   ],
+   [
+    7.362,
+    7.29
+   ],
+   [
+    7.389,
+    7.34
+   ],
+   [
+    6.721,
+    6.77
+   ],
+   [
+    6.746,
+    6.69
+   ],
+   [
+    6.225,
+    6.08
+   ],
+   [
+    6.248,
+    6.27
+   ],
+   [
+    5.823,
+    5.75
+   ],
+   [
+    5.844,
+    5.88
+   ],
+   [
+    5.492,
+    5.42
+   ],
+   [
+    5.512,
+    5.46
+   ]
+  ],
+  "error": 0.0093
+ },
+ {
+  "topic": "Magnets",
+  "name": "Magnet dropped through a coil: peak-to-peak voltage (strength fitted on one drop)",
+  "unit": "V",
+  "measured": true,
+  "limit": 0.025,
+  "pairs": [
+   [
+    0.4474,
+    0.447
+   ],
+   [
+    0.8791,
+    0.905
+   ],
+   [
+    0.5482,
+    0.552
+   ],
+   [
+    1.077,
+    1.09
+   ],
+   [
+    1.244,
+    1.26
+   ],
+   [
+    0.7078,
+    0.712
+   ],
+   [
+    1.391,
+    1.44
+   ],
+   [
+    0.7754,
+    0.775
+   ],
+   [
+    1.523,
+    1.57
+   ],
+   [
+    0.8374,
+    0.839
+   ],
+   [
+    1.645,
+    1.68
+   ],
+   [
+    0.8952,
+    0.892
+   ],
+   [
+    1.759,
+    1.82
+   ],
+   [
+    0.9494,
+    0.948
+   ],
+   [
+    1.865,
+    1.93
+   ]
+  ],
+  "error": 0.0151
+ },
+ {
+  "topic": "Magnets",
+  "name": "Steel ball pulled by a strong coil (saturated steel)",
+  "unit": "m/s",
+  "measured": false,
+  "limit": 0.005,
+  "pairs": [
+   [
+    6.785,
+    6.783
+   ],
+   [
+    15.89,
+    15.89
+   ]
+  ],
+  "error": 0.0003
+ },
+ {
+  "topic": "Magnets",
+  "name": "Push between two coils with parallel axes (published exact values, Babic and Kalantarov-Zeitlin)",
+  "unit": "µN or nN",
+  "measured": false,
+  "limit": 0.0001,
+  "pairs": [
+   [
+    0.07548,
+    0.07548
+   ],
+   [
+    0.07489,
+    0.07489
+   ],
+   [
+    -0.05106,
+    -0.05106
+   ],
+   [
+    0.02693,
+    0.02693
+   ],
+   [
+    -0.4194,
+    -0.4194
+   ],
+   [
+    0.0318,
+    0.0318
+   ],
+   [
+    -0.3479,
+    -0.3479
+   ],
+   [
+    -13.05,
+    -13.05
+   ],
+   [
+    0.5836,
+    0.5836
+   ]
+  ],
+  "error": 0
+ },
+ {
+  "topic": "Magnets",
+  "name": "Hoop tension in a coil from its own current: thin-ring formula against 864 filaments",
+  "unit": "N",
+  "measured": false,
+  "limit": 0.003,
+  "pairs": [
+   [
+    0.4325,
+    0.4316
+   ]
+  ],
+  "error": 0.0021
  },
  {
   "topic": "Magnets",
