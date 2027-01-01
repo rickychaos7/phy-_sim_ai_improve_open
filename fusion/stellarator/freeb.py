@@ -39,24 +39,35 @@ def edge_distance(a, b, n=64):
     return float(d.max()), float(d.mean()), float(sa.minor_radius())
 
 
+def mercier_unstable(path):
+    """Surfaces (normalised flux s) where VMEC's own Mercier criterion DMerc is negative (unstable), axis and edge left out."""
+    from netCDF4 import Dataset
+    m = np.array(Dataset(path)['DMerc'][:]); s = np.linspace(0, 1, len(m))
+    return [round(float(x), 2) for x, y in zip(s, m) if y < 0 and 0 < x < 1]
+
+
 if __name__ == '__main__':
+    # Settings that converge (Dec 31): a 96 x 96 field grid with 36 planes per period, poloidal and toroidal
+    # resolution 6 (FREEB_MN), 25 or 51 surfaces (FREEB_NS). At resolution 7 and 8 the free-boundary solve does not
+    # settle yet (force residual stuck near 1%, or self-crossing surfaces), so results are provisional.
     path = sys.argv[1]; out = sys.argv[2] if len(sys.argv) > 2 else '.'
     shape, bs, f, R0 = scaled_field(path)
-    v = Vmec(f); nfp = v.wout.nfp
-    mg = os.path.join(out, 'mgrid_' + os.path.basename(path).replace('.json', '.nc'))
-    a = 1.75 * R0 / 14.0
-    NR = int(os.environ.get('FREEB_NR', 64)); mg = mg.replace('.nc', f'_{NR}.nc')
-    if not os.path.exists(mg): bs.to_mgrid(mg, nr=NR, nphi=20, nz=NR, rmin=R0 - 3.2 * a, rmax=R0 + 3.2 * a, zmin=-3.2 * a, zmax=3.2 * a, nfp=nfp)
+    v = Vmec(f); nfp = v.wout.nfp; a = 1.75 * R0 / 14.0
+    NR = int(os.environ.get('FREEB_NR', 96)); NZ = int(os.environ.get('FREEB_NZETA', 36)); MN = int(os.environ.get('FREEB_MN', 6)); NS = int(os.environ.get('FREEB_NS', 51))
+    mg = os.path.join(out, 'mgrid_' + os.path.basename(path).replace('.json', f'_{NR}_{NZ}.nc'))
+    if not os.path.exists(mg): bs.to_mgrid(mg, nr=NR, nphi=NZ, nz=NR, rmin=R0 - 3.2 * a, rmax=R0 + 3.2 * a, zmin=-3.2 * a, zmax=3.2 * a, nfp=nfp)
     # Start from the fixed-boundary answer at the same resolution (a cold free-boundary start stalls), then let the edge go.
-    inp = vmecpp.VmecInput.from_file(INPUTS[shape]); NS = int(os.environ.get('FREEB_NS', 65))
-    inp.ns_array = np.array([NS]); inp.niter_array = np.array([20000]); inp.ftol_array = np.array([1e-12]); inp.nzeta = 20
+    inp = vmecpp.VmecInput.from_file(INPUTS[shape]); inp.mpol = MN; inp.ntor = MN
+    inp.ns_array = np.array([NS]); inp.niter_array = np.array([20000]); inp.ftol_array = np.array([1e-12]); inp.nzeta = NZ
     fixed = vmecpp.run(inp, max_threads=4, verbose=False)
+    ff = os.path.join(out, 'wout_fixed_' + os.path.basename(path).replace('.json', f'_{MN}_{NS}.nc')); fixed.wout.save(ff)
     inp.lfreeb = True; inp.mgrid_file = mg; inp.extcur = np.array([1.0])  # mgrid planes per period must match nzeta
-    inp.nvacskip = 6; inp.niter_array = np.array([40000]); inp.ftol_array = np.array([1e-11]); inp.delt = float(os.environ.get('FREEB_DELT', 0.9))
+    inp.nvacskip = 6; inp.niter_array = np.array([30000]); inp.ftol_array = np.array([1e-11]); inp.delt = float(os.environ.get('FREEB_DELT', 0.7))
     r = vmecpp.run(inp, max_threads=4, verbose=False, restart_from=fixed)
-    fw = os.path.join(out, 'wout_free_' + os.path.basename(path).replace('.json', f'_{NS}_{NR}.nc')); r.wout.save(fw)
-    dmax, dmean, a_m = edge_distance(fw, f)
-    res = dict(coils=os.path.basename(path), shape=shape, beta_fixed=float(v.wout.betatotal), beta_free=float(r.wout.betatotal),
-               iota_axis_fixed=float(v.wout.iotaf[0]), iota_axis_free=float(r.wout.iotaf[0]), iota_edge_fixed=float(v.wout.iotaf[-1]), iota_edge_free=float(r.wout.iotaf[-1]),
-               volume_fixed=float(v.wout.volume_p), volume_free=float(r.wout.volume_p), edge_gap_max=dmax / a_m, edge_gap_mean=dmean / a_m)
+    fw = os.path.join(out, 'wout_free_' + os.path.basename(path).replace('.json', f'_{MN}_{NS}.nc')); r.wout.save(fw)
+    dmax, dmean, a_m = edge_distance(fw, ff)
+    res = dict(coils=os.path.basename(path), shape=shape, mn=MN, ns=NS, beta_fixed=float(fixed.wout.betatotal), beta_free=float(r.wout.betatotal),
+               iota_axis_fixed=float(fixed.wout.iotaf[0]), iota_axis_free=float(r.wout.iotaf[0]), iota_edge_fixed=float(fixed.wout.iotaf[-1]), iota_edge_free=float(r.wout.iotaf[-1]),
+               volume_fixed=float(fixed.wout.volume_p), volume_free=float(r.wout.volume_p), edge_gap_max=dmax / a_m, edge_gap_mean=dmean / a_m,
+               mercier_unstable_fixed=mercier_unstable(ff), mercier_unstable_free=mercier_unstable(fw))
     print(json.dumps(res))

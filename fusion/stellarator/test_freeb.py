@@ -21,3 +21,13 @@ assert np.sum(B * ph, 1).mean() > 0
 Bn = np.sum(B.reshape(s.gamma().shape) * s.unitnormal(), axis=2) / np.linalg.norm(B.reshape(s.gamma().shape), axis=2)
 assert np.abs(Bn).mean() < 0.01
 print('freeb set-up ok')
+
+# The free-boundary method on a known case: W7-X's own coils hold its standard plasma (Dec 31).
+import tempfile
+from freeb_w7x import run
+with tempfile.TemporaryDirectory() as d:
+    r = run(os.environ.get('SIMSOPT_FILES', '/home/claude/simsopt-src/tests/test_files'), d)
+assert r['fsqr'] < 1e-10, r
+assert abs(r['iota_free'][0] / r['iota_fixed'][0] - 1) < 0.01 and abs(r['iota_free'][1] / r['iota_fixed'][1] - 1) < 0.01, r
+assert abs(r['volume'][1] / r['volume'][0] - 1) < 0.005 and r['edge_gap_max'] < 0.05, r
+print('freeb known case (W7-X) ok', r)
