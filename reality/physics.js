@@ -5,7 +5,7 @@ import { SimWorld, AIR } from '../engine/world.js';
 import { Heat, shellStep, shells, standIn } from '../engine/heat.js';
 import { Water } from '../engine/water.js';
 import { Magnets, MU0 } from '../engine/magnets.js';
-import { MATERIALS, expansion } from '../engine/materials.js';
+import { MATERIALS, expansion, stainlessStiffness } from '../engine/materials.js';
 
 const V = (x, y, z) => ({ x, y, z }), block = (w, x) => w.add({ size: V(0.05, 0.05, 0.05), pos: V(x, 0, 0), fixed: true });
 const run = (w, n) => { for (let i = 0; i < n; i++) w.frame(); };
@@ -125,14 +125,17 @@ function dropTimes(R, m) { return DROP.flatMap(([h, t20, , t40]) => [[coilDrop(R
 // small sideways load in the middle; how far it bows at no warming (d0) and at a share of the Euler buckling strain
 // (d) gives the push at which it would buckle, N / (1 - d0 / d) (the classic amplification 1 / (1 - P / Pcr)),
 // against Euler's pi^2 E I / L^2. A temperature function is used instead of the Heat system, which has its own checks.
-function heldBar(R, m, T, { pin = false, n = 10, L = 1, h = 0.05, load = 0, frames = 240 } = {}) {
+function heldBar(R, m, T, { pin = false, n = 10, L = 1, h = 0.05, load = 0, frames = 240, material = 'steel' } = {}) {
   const w = new SimWorld(R, m, { gravity: 0 }); let t = 20; w.heat = { at: () => t };
   const A = w.add({ size: V(0.05, 0.05, 0.05), pos: V(-0.05, 0, 0), fixed: true }), B = w.add({ size: V(0.05, 0.05, 0.05), pos: V(L + 0.05, 0, 0), fixed: true });
-  const b = w.bars.add({ from: [0, 0, 0], to: [L, 0, 0], width: 0.05, height: h, pieces: n, a: { body: A, pin }, b: { body: B, pin }, damping: 0.01 });
+  const b = w.bars.add({ from: [0, 0, 0], to: [L, 0, 0], width: 0.05, height: h, material, pieces: n, a: { body: A, pin }, b: { body: B, pin }, damping: 0.01 });
   const mid = n % 2 ? [b.bodies[(n - 1) / 2]] : [b.bodies[n / 2 - 1], b.bodies[n / 2]]; if (load) w.loads.push(() => mid.forEach(o => w.push(o, [0, -load / mid.length, 0])));
   const d = []; for (let i = 0; i < frames; i++) { t = 20 + (T - 20) * Math.min(1, i / (frames / 2)); w.frame(); d.push(-mid.reduce((s, o) => s + o.translation().y, 0) / mid.length); }
   const N = -mean(b.links.map(l => l.N)), sag = mean(d.slice(-60)); w.free(); return { N, sag };
 }
+// Stainless steel (304) held at both ends and cooled: it pulls on its ends with E(T) A strain / (1 + strain), E from
+// NIST's modulus fit (1.4% stiffer at -40 °C than at 20 °C), strain from NIST's expansion fit. Stays elastic (about 160 MPa at -40 °C).
+function coldPull(R, m) { return [-20, -40].map(T => { const e = expansion('stainless', T); return [heldBar(R, m, T, { material: 'stainless' }).N, MATERIALS.stainless.E * stainlessStiffness(T) * 0.05 * 0.05 * e / (1 + e)]; }); }
 function heldPush(R, m) { return [50, 80].map(T => { const e = expansion('steel', T); return [heldBar(R, m, T).N, 200e9 * 0.05 * 0.05 * e / (1 + e)]; }); }
 // Short thick steel beams also bend by shear. Exact answers (Timoshenko): a cantilever with an end load drops
 // P L^3 / (3 E I) + P L / (k G A), a beam on pins loaded in the middle P L^3 / (48 E I) + P L / (4 k G A), with k = 5/6
@@ -188,6 +191,7 @@ export const PHYSICS = [
   { topic: 'Heat', name: 'Middle of a hot ball cooled from outside', unit: 'share of the starting difference', limit: 0.01, run: ballCooling },
   { topic: 'Heat', name: 'Middle and average of hot boxes cooled from outside', unit: 'share of the starting difference', limit: 0.03, run: boxCooling },
   { topic: 'Expansion', name: 'Steel bar held at both ends, warmed: push on the ends', unit: 'N', limit: 0.001, run: heldPush },
+  { topic: 'Expansion', name: 'Stainless steel bar held at both ends, cooled to -20 and -40 °C: pull on the ends (NIST fits)', unit: 'N', limit: 0.001, run: coldPull },
   { topic: 'Expansion', name: 'Slender steel bar on pins, warmed until it buckles (Euler)', unit: 'N', limit: 0.012, run: (R, m) => bow(R, m) },
   { topic: 'Water', name: 'Collapsing wall of water', unit: 'x √(g x height)', measured: true, limit: 0.16, run: (R, m) => [[dam(R, m), 1.47]] },
   { topic: 'Water', name: 'Sheet of water slowed by a smooth floor (law of the wall)', unit: 'share of its speed lost', limit: 0.015, run: slide },

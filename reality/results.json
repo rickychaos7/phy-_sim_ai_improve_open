@@ -305,6 +305,24 @@
  },
  {
   "topic": "Expansion",
+  "name": "Stainless steel bar held at both ends, cooled to -20 and -40 °C: pull on the ends (NIST fits)",
+  "unit": "N",
+  "measured": false,
+  "limit": 0.001,
+  "pairs": [
+   [
+    -309900,
+    -309900
+   ],
+   [
+    -466000,
+    -466000
+   ]
+  ],
+  "error": 0
+ },
+ {
+  "topic": "Expansion",
   "name": "Slender steel bar on pins, warmed until it buckles (Euler)",
   "unit": "N",
   "measured": false,

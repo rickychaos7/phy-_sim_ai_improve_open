@@ -5,6 +5,7 @@ export const MATERIALS = {
   steel: { density: 7800, E: 200e9, nu: 0.3, yield: 250e6, strength: 400e6, stretch: 0.2, k: 43, c: 466, glow: 0.8, iron: true },
   spring: { density: 7850, E: 200e9, nu: 0.3, yield: 1200e6, strength: 1500e6, stretch: 0.05, k: 43, c: 466, glow: 0.8, iron: true },
   aluminium: { density: 2700, E: 68e9, nu: 0.33, yield: 241e6, strength: 300e6, stretch: 0.1, k: 237, c: 897, glow: 0.2 },
+  stainless: { density: 7900, E: 199.5e9, nu: 0.3, yield: 205e6, strength: 515e6, stretch: 0.4, k: 15.1, c: 471, glow: 0.4 }, // AISI 304; not magnetic (austenitic)
   copper: { density: 8920, E: 110e9, nu: 0.34, yield: 117e6, strength: 210e6, stretch: 0.3, k: 401, c: 385, glow: 0.87 },
   wood: { density: 600, E: 10e9, nu: 0.3, strength: 40e6, k: 0.15, c: 1700, glow: 0.9 },
   glass: { density: 2530, E: 65e9, nu: 0.22, strength: 41e6, k: 1.05, c: 840, glow: 0.95 },
@@ -34,7 +35,18 @@ const CU = (() => { // strain at every whole kelvin from 0 to 300, from 293.15 K
   const t = new Float64Array(301), at = K => { let s = 0; const n = Math.max(1, Math.round(Math.abs(K - 293.15) * 100)), d = (K - 293.15) / n; for (let i = 0; i < n; i++) s += (copperAlpha(293.15 + d * i) + copperAlpha(293.15 + d * (i + 1))) / 2 * d; return s; };
   for (let K = 0; K <= 300; K++) t[K] = at(K); return t;
 })();
+// Stainless steel (AISI 304): the NIST cryogenic materials fit (trc.nist.gov/cryogenics, 304 Stainless), valid 4 to
+// 300 K, curve-fit error 5%: 1e5 (L - L293) / L293 = a + b T + c T^2 + d T^3 + e T^4 above 23 K, -300.04 below.
+// Re-based to 20 °C. Above 300 K its slope at 300 K is carried on (assumed).
+const NIST_SS = [-2.9554e2, -3.9811e-1, 9.2683e-3, -2.0261e-5, 1.7127e-8];
+const ssStrain = K => K < 23 ? -300.04e-5 : 1e-5 * NIST_SS.reduce((s, c, i) => s + c * Math.min(K, 300) ** i, 0) + (K > 300 ? 1e-5 * NIST_SS.reduce((s, c, i) => s + i * c * 300 ** (i - 1), 0) * (K - 300) : 0);
+// Its stiffness also changes with temperature: NIST's two Young's-modulus fits (5 to 57 K and 57 to 293 K, error 1%),
+// as a share of the value at 20 °C (199.5 GPa). Above 20 °C it is kept at 1 (no hot-stainless law yet).
+const NIST_SSE = [[2.098145e2, 1.217019e-1, -1.146999e-2, 3.605430e-4, -3.017900e-6], [2.100593e2, 1.534883e-1, -1.617390e-3, 5.117060e-6, -6.154600e-9]];
+const ssE = K => NIST_SSE[K < 57 ? 0 : 1].reduce((s, c, i) => s + c * Math.max(5, K) ** i, 0);
+export const stainlessStiffness = T => { const K = T + 273.15; return K >= 293.15 ? 1 : ssE(K) / ssE(293.15); };
 export function expansion(material, T) {
+  if (material === 'stainless') return (1 + ssStrain(T + 273.15)) / (1 + ssStrain(293.15)) - 1;
   if (material === 'steel' || material === 'spring') {
     if (T <= 750) return 1.2e-5 * T + 0.4e-8 * T * T - 2.416e-4;
     return T <= 860 ? 1.1e-2 : 2e-5 * T - 6.2e-3;

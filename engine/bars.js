@@ -5,7 +5,7 @@
 // acceleration method), so stiff steel stays calm at ordinary step sizes. Large
 // bends are handled by measuring each beam in a frame that turns with it. Rapier
 // then deals with whatever the pieces hit.
-import { MATERIALS, hotSteel, expansion } from './materials.js';
+import { MATERIALS, hotSteel, expansion, stainlessStiffness } from './materials.js';
 
 export const rotate = ([x, y, z, w], [a, b, c]) => { const p = 2 * (y * c - z * b), q = 2 * (z * a - x * c), r = 2 * (x * b - y * a); return [a + w * p + y * r - z * q, b + w * q + z * p - x * r, c + w * r + x * q - y * p]; };
 export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -77,7 +77,7 @@ export class Bars {
   // Hot steel is softer and weaker (EN 1993-1-2), and every material with a known law gets longer when hot: the
   // beam's natural length follows its average temperature, measured from the temperature it was made at.
   stiff(l) {
-    const T = this.sim.heat?.at(l.a) ?? 20, U = this.sim.heat?.at(l.b) ?? T, h = l.m.iron ? hotSteel(Math.max(T, U)) : null; l.soft = h;
+    const T = this.sim.heat?.at(l.a) ?? 20, U = this.sim.heat?.at(l.b) ?? T, h = l.m.iron ? hotSteel(Math.max(T, U)) : l.material === 'stainless' ? { strength: 1, stiffness: stainlessStiffness((T + U) / 2) } : null; l.soft = h;
     l.grow = (1 + expansion(l.material, (T + U) / 2)) / (1 + expansion(l.material, l.T0 ?? 20)); return l.m.E * (h?.stiffness ?? 1);
   }
 
