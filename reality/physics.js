@@ -4,7 +4,7 @@
 import { SimWorld, AIR } from '../engine/world.js';
 import { Heat, shellStep, shells, standIn } from '../engine/heat.js';
 import { Water } from '../engine/water.js';
-import { Magnets, MU0 } from '../engine/magnets.js';
+import { Magnets, MU0, loopForce, loopField, hoopTension } from '../engine/magnets.js';
 import { MATERIALS, expansion, stainlessStiffness } from '../engine/materials.js';
 
 const V = (x, y, z) => ({ x, y, z }), block = (w, x) => w.add({ size: V(0.05, 0.05, 0.05), pos: V(x, 0, 0), fixed: true });
@@ -179,6 +179,21 @@ function boxCooling() { // a cube, a brick and a plate: the box answer is the pr
 const RULER = [[0, 0.090], [0.098, 0.154], [0.196, 0.200], [0.294, 0.231], [0.392, 0.253], [0.490, 0.270], [0.588, 0.283]];
 const COOLING = [[240, 10.69], [220, 8.81], [200, 7.40], [180, 6.10], [160, 4.89], [140, 3.88], [120, 3.02], [100, 2.30], [80, 1.74]];
 const PIPE = [[1, 12.1, 1.76, 0.0687], [1.5, 17.9, 2.36, 0.1045], [2, 23.8, 3.23, 0.1275], [3, 36.4, 5.00, 0.1825], [4, 48.2, 6.37, 0.2473], [1, 12.9, 1.17, 0.1513]];
+// Push between two thin loops carrying 1 A each, with parallel axes, against the exact values printed by Babic and by
+// Kalantarov-Zeitlin's method (arXiv 2106.09496, examples 1, 2, 4 and 9): [radius a, radius b, centre of b, published
+// values with their components and unit]. The push is on loop b; loop a sits at the origin, both axes along z.
+const BABIC = [[0.0425, 0.02, [0, 0.003, 0], [[1, 0.0754774971002900]], 1e-6], [0.0425, 0.02, [0, 0.003, 0.001], [[1, 0.0748858332720979], [2, -0.0510570118824195]], 1e-6],
+  [0.0425, 0.02, [0, 0.003, 0.011], [[1, 0.0269284649078900], [2, -0.419426221842137]], 1e-6], [0.0425, 0.02, [0.0021213, 0.0021213, 0.008], [[0, 0.031795776094544], [2, -0.347887153545896]], 1e-6],
+  [1, 0.5, [0, 2, 2], [[1, -13.05164071847218], [2, 0.5836068102838426]], 1e-9]];
+export function coilPush() { return BABIC.flatMap(([a, b, c, vals, unit]) => { const f = loopForce({ pos: [0, 0, 0], axis: [0, 0, 1], radius: a, current: 1 }, { pos: c, axis: [0, 0, 1], radius: b, current: 1 }); return vals.map(([i, v]) => [f[i] / unit, v]); }); }
+// Hoop tension in a ring of radius 1 m whose winding is a round bundle 5 cm in radius carrying 1000 A spread
+// evenly, worked out independently by filling the bundle with thin filaments (nr rings of them, 6 (2i + 1) in ring i, so
+// each carries the same current on the same area) and adding up every filament's push on every other (exact loop field).
+export function hoopFilaments(nr = 12) {
+  const a = 1, b = 0.05, I = 1000, fil = []; for (let i = 0; i < nr; i++) { const n = 6 * (2 * i + 1), r = b * (i + 0.5) / nr; for (let j = 0; j < n; j++) { const t = 2 * Math.PI * (j + 0.5) / n; fil.push([a + r * Math.cos(t), r * Math.sin(t)]); } }
+  const k = I / fil.length; let T = 0; for (let j = 0; j < fil.length; j++) { let Bz = 0; for (let q = 0; q < fil.length; q++) if (q !== j) Bz += loopField([0, fil[q][1], 0], [0, 1, 0], fil[q][0], k, [fil[j][0], fil[j][1], 0])[1]; T += k * Bz * fil[j][0]; }
+  return [T, hoopTension(a, b, I)];
+}
 // pairs: [engine, reality]. limit: the error above which the code's own test fails.
 export const PHYSICS = [
   { topic: 'Bending', name: 'Steel ruler with weights on its tip', unit: 'm of drop', measured: true, limit: 0.05, run: (R, m) => RULER.map(([F, y]) => [ruler(R, m, F), y]) },
@@ -202,6 +217,8 @@ export const PHYSICS = [
   { topic: 'Magnets', name: 'Magnet dropped through a coil: time between the voltage peaks', unit: 'ms', measured: true, limit: 0.02, run: dropTimes },
   { topic: 'Magnets', name: 'Magnet dropped through a coil: peak-to-peak voltage (strength fitted on one drop)', unit: 'V', measured: true, limit: 0.025, run: dropVolts },
   { topic: 'Magnets', name: 'Steel ball pulled by a strong coil (saturated steel)', unit: 'm/s', limit: 0.005, run: (R, m) => ironPull(R, m) },
+  { topic: 'Magnets', name: 'Push between two coils with parallel axes (published exact values, Babic and Kalantarov-Zeitlin)', unit: 'µN or nN', limit: 0.0001, run: () => coilPush() },
+  { topic: 'Magnets', name: 'Hoop tension in a coil from its own current: thin-ring formula against 864 filaments', unit: 'N', limit: 0.003, run: () => { const [f, T] = hoopFilaments(12); return [[T, f]]; } },
   { topic: 'Magnets', name: 'Magnet floating above a magnet', unit: 'm', limit: 0.01, run: (R, m) => [hover(R, m)] },
   { topic: 'Magnets', name: 'Escape angle of a magnetic bottle', unit: '°', limit: 0.05, run: (R, m) => [bottle(R, m)] },
 ];

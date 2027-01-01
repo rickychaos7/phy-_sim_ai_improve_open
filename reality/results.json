@@ -627,6 +627,66 @@
  },
  {
   "topic": "Magnets",
+  "name": "Push between two coils with parallel axes (published exact values, Babic and Kalantarov-Zeitlin)",
+  "unit": "µN or nN",
+  "measured": false,
+  "limit": 0.0001,
+  "pairs": [
+   [
+    0.07548,
+    0.07548
+   ],
+   [
+    0.07489,
+    0.07489
+   ],
+   [
+    -0.05106,
+    -0.05106
+   ],
+   [
+    0.02693,
+    0.02693
+   ],
+   [
+    -0.4194,
+    -0.4194
+   ],
+   [
+    0.0318,
+    0.0318
+   ],
+   [
+    -0.3479,
+    -0.3479
+   ],
+   [
+    -13.05,
+    -13.05
+   ],
+   [
+    0.5836,
+    0.5836
+   ]
+  ],
+  "error": 0
+ },
+ {
+  "topic": "Magnets",
+  "name": "Hoop tension in a coil from its own current: thin-ring formula against 864 filaments",
+  "unit": "N",
+  "measured": false,
+  "limit": 0.003,
+  "pairs": [
+   [
+    0.4325,
+    0.4316
+   ]
+  ],
+  "error": 0.0021
+ },
+ {
+  "topic": "Magnets",
   "name": "Magnet floating above a magnet",
   "unit": "m",
   "measured": false,

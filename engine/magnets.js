@@ -26,6 +26,23 @@ export function loopField(centre, axis, a, I, p) {
   const Br = rho > 1e-12 * a ? C * z / (2 * al2 * be * rho) * (r2 * E - al2 * K) : 0;
   return [0, 1, 2].map(i => Bz * axis[i] + (rho > 1e-12 * a ? Br * side[i] / rho : 0));
 }
+// Push on thin loop b from the field B(p) of everything else (total current of b = turns x current): F = I ∮ dl x B,
+// summed over n equal steps round the true circle (the trapezoid rule, which converges very fast for a smooth loop).
+export function loopPush(b, B, n = 96) {
+  const ax = b.axis, u = Math.abs(ax[1]) < 0.9 ? cross(ax, [0, 1, 0]) : cross(ax, [1, 0, 0]), l = Math.hypot(...u), e = u.map(v => v / l), f = cross(ax, e); let F = [0, 0, 0];
+  for (let i = 0; i < n; i++) { const t = 2 * Math.PI * i / n, c = Math.cos(t), s = Math.sin(t), p = [0, 1, 2].map(k => b.pos[k] + b.radius * (c * e[k] + s * f[k])), dl = [0, 1, 2].map(k => b.radius * (-s * e[k] + c * f[k]) * 2 * Math.PI / n); F = add(F, cross(dl, B(p)), b.current); }
+  return F;
+}
+// Push on thin loop b from thin loop a (each { pos, axis, radius, current }), using a's exact field. test/coilforce.test.js
+// checks it against the published exact values of Babic and of Kalantarov-Zeitlin for loops with parallel axes
+// (arXiv 2106.09496, examples 1, 4 and 9) and against the slope of the exact mutual inductance for loops on one axis.
+export function loopForce(a, b, n = 96) { return loopPush(b, p => loopField(a.pos, a.axis, a.radius, a.current, p), n); }
+// Hoop tension (N) in a thin ring of radius a carrying total current I in a round bundle of radius b with the current
+// spread evenly over it: the ring's own field pushes it outward with a total radial force (I^2 / 2) dL/da, with
+// L = mu0 a (ln(8a/b) - 7/4), so the pull along the wire is T = mu0 I^2 (ln(8a/b) - 3/4) / (4 pi). The same "-3/4" is
+// Shafranov's hoop force for a ring of current with internal inductance 1/2 (even current). test/coilforce.test.js checks
+// it independently by adding up the pushes between hundreds of thin filaments filling the bundle.
+export function hoopTension(a, b, I) { return MU0 * I * I * (Math.log(8 * a / b) - 0.75) / (4 * Math.PI); }
 // Points and weights for adding up something over a magnet's volume: Gauss-Legendre along each direction.
 const GAUSS = [[-0.8611363116, 0.3478548451], [-0.3399810436, 0.6521451549], [0.3399810436, 0.6521451549], [0.8611363116, 0.3478548451]];
 function volumePoints(m) { // in the body's own frame, with weights that add up to 1
@@ -61,7 +78,7 @@ export class Magnets {
   // thin ring of round wire of radius `wire`, N^2 mu0 a (ln(8a/wire) - 7/4) (from memory, not looked up: give
   // `inductance` when it matters).
   coil({ pos, axis = [0, 1, 0], radius, current = 0, turns = 1, resistance, inductance, wire = radius / 20, voltage = 0 }) {
-    const l = Math.hypot(...axis), ax = axis.map(v => v / l), c = { pos, axis: ax, radius, turns, current: current * turns, points: ringPoints(pos, ax, radius), emf: 0 };
+    const l = Math.hypot(...axis), ax = axis.map(v => v / l), c = { pos, axis: ax, radius, turns, wire, current: current * turns, points: ringPoints(pos, ax, radius), emf: 0 };
     if (resistance !== undefined) Object.assign(c, { resistance, voltage, inductance: inductance ?? turns * turns * MU0 * radius * (Math.log(8 * radius / wire) - 1.75), I: current, heat: 0 });
     this.coils.push(c); return c;
   }
@@ -109,6 +126,18 @@ export class Magnets {
     for (const c of C) { const now = this.linkage(c), change = c.flux === undefined ? 0 : now - c.flux; c.flux = now;
       c.emf = -change / dt - C.reduce((s, d) => d === c || d.resistance === Infinity ? s : s + this.between(c, d) * (d.I - (d.was ?? d.I)) / dt, 0); }
   }
+  // What the support of coil c must hold: the push on it (N) from the other coils, magnets and magnetised steel balls,
+  // worked out where they are now (Newton's third law: equal and opposite to the coil's push on them), and the hoop
+  // tension in its winding from its own current (N), the load that tries to burst a magnet. Worked out when asked, so
+  // scenes that never ask pay nothing. Coils themselves stay where they were put.
+  forceOn(c) {
+    const place = m => { const t = m.body.translation(), q = m.body.rotation(), x = arr(t), Q = [q.x, q.y, q.z, q.w]; return { m: rotate(Q, m.moment), at: m.spots.map(s => add(x, rotate(Q, s))) }; };
+    const mags = this.magnets.map(place);
+    const others = this.coils.filter(d => d !== c && d.current), outside = p => { let B = others.reduce((t, d) => add(t, loopField(d.pos, d.axis, d.radius, d.current, p)), O); for (const m of mags) for (const s of m.at) B = add(B, dipoleField(m.m, add(p, s, -1))); return B; };
+    const iron = this.iron.map(body => { const x = arr(body.translation()), { r } = this.sim.made.get(body.handle); return { x, m: ironMoment(this.field(x), r, this.sim.heat?.at(body) ?? 20) }; });
+    return loopPush(c, p => iron.reduce((t, s) => add(t, dipoleField(s.m, add(p, s.x, -1))), outside(p)));
+  }
+  hoop(c) { return hoopTension(c.radius, c.wire, c.current); }
   steel(body) { this.iron.push(body); }
   charge(body, coulombs) { this.charges.push({ body, q: coulombs }); }
   ion({ pos, vel, charge = 1, mass = 1 }) { const i = { x: [...pos], v: [...vel], qm: charge / mass, mass }; this.ions.push(i); return i; }
