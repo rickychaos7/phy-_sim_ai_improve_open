@@ -6,6 +6,10 @@ import { ASSUME, LIMITS, overPlasma, breeding, magnetFlux, plantUse } from '../t
 
 export const SHAPE = { // from the target plasmas of Landreman and Paul; twist is field-line turns per lap
   QA: { aspect: 5.94, twist: 0.42, kappa: 1 }, QH: { aspect: 8.02, twist: 1.24, kappa: 1 },
+  // QH5: the four-fold plasma of Landreman, Buller and Drevlak (2022), shaped at 5% pressure with its own bootstrap
+  // current. Aspect measured the same way as the others (coils.py); twist at two thirds of the radius from its VMEC file.
+  // The 4% pressure limit below still applies to it: its stability at full pressure has not been checked.
+  QH5: { aspect: 6.55, twist: 1.11, kappa: 1 },
 };
 export const DESIGN = {
   R: { min: 3, max: 25, unit: 'm', about: 'major radius' }, B: { min: 2, max: 12, unit: 'T', about: 'field in the plasma' },
@@ -41,7 +45,7 @@ export function analyse(d, magnet, assume = {}, limits = {}) {
     ['wall', 'Neutron load on the wall', wall * 1.5 / lim.wall], ['tritium', 'Makes enough of its own fuel', lim.tritium / tbr], ['magnetlife', 'Magnets last 10 years of full power', lim.magnetYears / years],
   ].map(([id, name, use]) => ({ id, name, use: Number.isFinite(use) ? use : 9, ok: use <= 1 }));
   const steelTonnes = magnet.frame ? [magnet.frame.total, 2 * magnet.frame.total].map(k => k * energy / c.sigma * 7.8) : null; // least, and with bending
-  const width = 2 * (R + a + need + r + c.shell * R), short = Math.max(0, 1 - net / lim.net);
+  const width = 2 * ((magnet.reach ?? 1 + a / R + need / R) * R + r + c.shell * R) /* reach: how far out the twisted coils really swing, over R; found when we built the ring in CAD */, short = Math.max(0, 1 - net / lim.net);
   return { width, a, volume, fusion, alpha, neutron, radiation, stored, loss, lossFit, tau, heating, Q: heating > 0 ? fusion / heating : Infinity, beta, sudo, need, blanket, coilRadius: r, winding, energy, steelTonnes, Bcoil, tbr, years, wall, heat, gross, net, checks, works: !short && checks.every(x => x.ok), miss: short + checks.reduce((s, x) => s + Math.max(0, x.use - 1), 0) };
 }
 const bellOf = q => () => Math.sqrt(-2 * Math.log(1 - q())) * Math.cos(2 * Math.PI * q());
@@ -55,7 +59,8 @@ export function operate(d, magnet, assume, limits) {
   for (const t of [1, 0.85, 1.15, 0.7, 1.3, 1.5]) for (const n of [1, 0.85, 1.15, 0.7, 1.3, 0.55]) { const r = analyse({ ...d, T: d.T * t, n: d.n * n }, magnet, assume, limits); if (r.works) return r; if (!best || r.miss < best.miss) best = r; }
   return best;
 }
-export function chance(d, magnet, q, worlds = 200) { let k = 0; for (let i = 0; i < worlds; i++) if (operate(d, magnet, ...world(q)).works) k++; return k / worlds; }
+// steelScale > 1 asks how the chance falls if real structures need more steel than assumed.
+export function chance(d, magnet, q, worlds = 200, steelScale = 1) { let k = 0; for (let i = 0; i < worlds; i++) { const [a, l] = world(q); a.steel *= steelScale; if (operate(d, magnet, a, l).works) k++; } return k / worlds; }
 
 // Look for the machine most likely to work (aim 'chance') or the smallest reliable one ('size').
 const cut = (k, v) => Number(Math.min(DESIGN[k].max, Math.max(DESIGN[k].min, v)).toPrecision(4));

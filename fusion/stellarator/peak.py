@@ -2,7 +2,7 @@
 import json, sys, glob, os
 import numpy as np
 from simsopt import load
-from coils import surface, FILES
+from coils import surface, FILES, load_any
 MU = 4e-7 * np.pi
 def ratio(bs, s, w):  # w: conductor radius per metre of major radius
     bs.set_points(s.gamma().reshape((-1, 3))); B0 = np.mean(np.linalg.norm(bs.B(), axis=1)); worst = 0
@@ -19,4 +19,4 @@ if __name__ == '__main__':
     for sh, f in (('QA', 'wout_LandremanPaul2021_QA_lowres.nc'), ('QH', 'wout_LandremanPaul2021_QH_reactorScale_lowres_reference.nc')):
         i = netcdf_file(f'{FILES}/{f}', mmap=False).variables['iotaf'][()]; print(sh, 'iota edge', abs(i[-1]), 'mid', abs(i[len(i) * 4 // 9]), 'aspect', 1 / surface(sh).minor_radius())
     for f in sorted(glob.glob(sys.argv[1] + '/*.json')):
-        n = os.path.basename(f); s = surface(n[:2]); bs = load(f); print(n, [round(ratio(bs, s, w)[0], 2) for w in (.02, .03, .04)], 'A per T per m %.3g' % ratio(bs, s, .03)[1])
+        n = os.path.basename(f); s = surface(n[:2]); bs = load_any(f); print(n, [round(ratio(bs, s, w)[0], 2) for w in (.02, .03, .04)], 'A per T per m %.3g' % ratio(bs, s, .03)[1])

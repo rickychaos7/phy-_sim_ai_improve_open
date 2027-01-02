@@ -93,15 +93,15 @@ class Ring:
             for k in range(nodes): ties.add((i * nodes + int(d[:, k].argmin()), j * nodes + k))
         self.room = np.array(room).ravel(); self.ties = np.array(sorted(ties)); self.plasma = np.array([np.sqrt(((plasma - p) ** 2).sum(1).min()) for p in self.P])
 
-def ring(m, winding, base='/home/claude/coilsets/'):
-    from simsopt import load; from coils import surface
-    bs = load(base + m['id'] + '.json'); s = surface(m['shape'], 96, 48, 'full torus'); pts = s.gamma().reshape(-1, 3); bs.set_points(pts); return Ring(dict(m, field=bs.AbsB().mean()), bs.coils, pts, winding)
+def ring(m, winding, base=os.environ.get('COILSETS', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'coilsets'))):
+    from coils import surface, load_any
+    bs = load_any(os.path.join(base, m['id'] + '.json')); s = surface(m['shape'], 96, 48, 'full torus'); pts = s.gamma().reshape(-1, 3); bs.set_points(pts); return Ring(dict(m, field=bs.AbsB().mean()), bs.coils, pts, winding)
 
 class Shell:
     """One repeating section of the ring with a steel lattice outside the magnets: ties between coils,
     and an outer layer `depth` further from the plasma so the lattice can resist bending."""
     def __init__(self, m, coils, plasma, winding, nodes=60, depth=.08, fine=240, reach=2):
-        nfp = {'QA': 2, 'QH': 4}[m['shape']]; self.m, self.ri, self.nfp = m, winding, nfp
+        nfp = {'QA': 2, 'QH': 4, 'QH5': 4}[m['shape']]; self.m, self.ri, self.nfp = m, winding, nfp
         ring = Ring(m, coils, plasma, winding, nodes, fine); C = ring.C // nfp; n = nodes; self.C, self.n = C, n
         inner = ring.P[:C * n]; self.room = np.minimum(ring.room, np.maximum(ring.plasma - .055, winding * 1.15))[:C * n]; self.load = ring.load[:C * n]; self.virial = ring.virial
         far = np.array([plasma[((plasma - p) ** 2).sum(1).argmin()] for p in inner]); out = inner - far; out /= np.linalg.norm(out, axis=1)[:, None]; outer = inner + depth * out
@@ -140,9 +140,10 @@ class Shell:
         F = (o.x[:m] - o.x[m:]) * unit; vol = np.abs(F) * L / s * self.nfp
         return dict(ok=True, steel=vol.sum(), coil=vol[:N].sum(), mem=mem, F=F, L=L, area=np.abs(F) / s, balance=float((F * L).sum() * self.nfp / self.virial))
 
-def shell(m, winding, base='/home/claude/coilsets/', **k):
-    from simsopt import load; from coils import surface
-    bs = load(base + m['id'] + '.json'); s = surface(m['shape'], 96, 48, 'full torus'); pts = s.gamma().reshape(-1, 3); bs.set_points(pts); return Shell(dict(m, field=bs.AbsB().mean()), bs.coils, pts, winding, **k)
+def shell(m, winding, base=os.environ.get('COILSETS', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'coilsets')), **k):
+    from coils import surface, load_any
+    bs = load_any(os.path.join(base, m['id'] + '.json'))
+    s = surface(m['shape'], 96, 48, 'full torus'); pts = s.gamma().reshape(-1, 3); bs.set_points(pts); return Shell(dict(m, field=bs.AbsB().mean()), bs.coils, pts, winding, **k)
 
     
 def check(sh, b, B, extra=1., allow=660e6):
