@@ -12,6 +12,8 @@ A stellarator shapes its magnets so the field alone holds the plasma. No large c
 >
 > **Update (Dec 31):** the coils made for the stable shape were put through a free-boundary check (coils alone decide the edge). They make nearly the designed plasma, but the small differences make its outer part Mercier-unstable again. See "Do the coils really hold the stable plasma?" below.
 >
+> **Update (Jan 1, 2027):** lowering the pressure does not rescue it. With the same coils, the unstable outer zone grows from 78% of the flux outward at 3% pressure to 36% at 1%, because the coils give a shallower magnetic well than the designed plasma. See "Less pressure makes it worse" below.
+>
 > **Update (Dec 25):** reshaping the plasma can fix most of this. A reshaped QH plasma passes the test from 15% of the radius outward in two independent codes at 4% pressure, with its quasi-symmetry slightly *better*. No magnets have been made for it yet. See "Reshaping the plasma to pass" below.
 
 ## Correction: the plants are wider than we said (Dec 21, 2026)
@@ -315,9 +317,31 @@ What it says:
 
 Checked with VMEC++ (second equilibrium code) against SIMSOPT's coil design. No PROCESS run: the plant model was not changed, and it still assumes 4% pressure for every stellarator.
 
+## Less pressure makes it worse: the coils' magnetic well is too shallow (Jan 1, 2027)
+
+Focus step 4 continued. Yesterday's free-boundary check found the coils' plasma Mercier-unstable in its outer part at 3% pressure. The obvious fix is to run at lower pressure and accept a bigger plant. We tested that with the same coils (QHR3-6-0.13-3.6-f0.01, same currents) in VMEC++ free-boundary mode, each time comparing with the designed shape solved at the same pressure.
+
+Started from the designed shape at each pressure, as yesterday, VMEC++ settled at 2.5% but not at 2% or 1.5% (even with smaller steps). So `freeb.py` can now lower the pressure step by step (`FREEB_STEPS`), each solve starting from the one before. **Check:** at 2.5% both routes give the same plasma (pressure, volume and twist within 0.02%, the same unstable surfaces), so the answer does not depend on the path (`test_freeb_steps.py`). The 3% case repeats yesterday's numbers exactly.
+
+| Pressure (volume average) | Edge moved (mean / most, share of minor radius) | Mercier-unstable, designed shape | Mercier-unstable, made by the coils | Magnetic well, designed / coils |
+|---|---|---|---|---|
+| 3.0% | 3.9% / 12.6% | inner 14% of the flux only | inner 8%, and **78 to 98%** | 4.3% / 4.3% |
+| 2.5% | 3.9% / 12.5% | inner 14% | inner 8%, and **76 to 98%** | 3.8% / 3.6% |
+| 2.0% | 3.9% / 12.6% | inner 14% | inner 8%, and **70 to 98%** | 3.2% / 2.9% |
+| 1.5% | 4.0% / 12.7% | inner 14% | inner 8%, and **54 to 98%** | 2.6% / 2.3% |
+| 1.0% | 4.1% / 12.8% | inner 18% | inner 10%, and **36 to 98%** | 2.0% / 1.6% |
+
+What it says:
+- **Less pressure makes the coils' plasma less stable, not more.** The designed shape stays Mercier-stable outside its centre at every pressure, but the one the coils actually make loses its outer part, and more of it as the pressure falls.
+- **Why:** the Mercier test is a balance between the magnetic well (the field growing outward, which holds the plasma) and a destabilising term that grows with pressure. In this shape much of the well is dug by the plasma's own pressure: it deepens from about 2% at 1% pressure to 4.3% at 3%. VMEC's breakdown shows the well and the destabilising term nearly cancelling at the edge. The coils give a shallower well than designed, and the gap matters more as the pressure falls: 2% shallower at 3% pressure, 17% at 1% (1.6% against 2.0%), and about 30% when extrapolated to no pressure (about 0.9% against 1.35%).
+- **What this means for Ricardo's idea:** shaped coils can make a plasma that is stable, but only if the coils reproduce the shape's magnetic well with margin. These coils match the wanted field to 0.32% on average, and that is not enough. A real machine would also have to pass through low pressure every time it starts up. (Mercier instability at low pressure is a weak drive; LHD ran with Mercier-unstable regions and lost confinement only gradually, so this is a warning, not proof of failure.)
+- **Next:** design coils with the magnetic well of the coil-made plasma as a target (SIMSOPT with VMEC in the loop, a "single-stage" design), or start from a shape whose well does not depend on pressure (a deeper vacuum well). Lowering the pressure limit in the plant model would not help this shape.
+
+Also tried: the two five-coil QHR3 sets, which did not settle at 3% (self-crossing surfaces), so they stay unchecked. Resolution is still coarse (6 harmonics, 51 surfaces), no second stability code was run on the coil-made plasmas (DESC would have to refit them, which the Dec 28 check showed is not in force balance), and the plant model and champion are unchanged. No PROCESS run: nothing in the whole-plant numbers changed.
+
 ## What is not tested
 
-- Global (kink) stability. The Mercier test (Dec 24) is failed by both published QH plasma shapes at plant pressure; a reshaped one passes from 15% of the radius outward (Dec 25); it has magnets since Dec 30 (`QHR3-*` sets, for 3% pressure); in a coarse free-boundary equilibrium (Dec 31) the coils make nearly that plasma, but its outer part is Mercier-unstable again. Ballooning (Dec 26, corrected Dec 28): the champion's shape fails everywhere; the reshaped ones fail in their outer part at 4% and only at the edge (90 to 95% of the radius) at 3%, in two codes. The 4% pressure limit is still assumed for all.
+- Global (kink) stability. The Mercier test (Dec 24) is failed by both published QH plasma shapes at plant pressure; a reshaped one passes from 15% of the radius outward (Dec 25); it has magnets since Dec 30 (`QHR3-*` sets, for 3% pressure); in a coarse free-boundary equilibrium (Dec 31) the coils make nearly that plasma, but its outer part is Mercier-unstable again, and more of it at lower pressure (Jan 1: from 36% of the flux outward at 1%), because the coils' magnetic well is too shallow. Ballooning (Dec 26, corrected Dec 28): the champion's shape fails everywhere; the reshaped ones fail in their outer part at 4% and only at the edge (90 to 95% of the radius) at 3%, in two codes. The 4% pressure limit is still assumed for all.
 - Turbulence. Confinement uses the ISS04 fit to past stellarators.
 - Buckling, gravity, cooling shrinkage, welds and fatigue in the steel, and how far the whole ring moves.
 - Magnetic islands from coil errors, coil current errors, the exhaust, and openings for pipes and maintenance. (Coil shape and placement errors: Dec 24.)
@@ -326,7 +350,7 @@ Checked with VMEC++ (second equilibrium code) against SIMSOPT's coil design. No 
 ## Files
 
 - `coils.py`, `scan.py` design magnets (`rmax` limits how far coils swing out, `hold_field` keeps the plasma field strong; `test_coils.py` checks both); `tradeoff.py` re-shapes a set for less energy or force; `add.py` puts new sets into `magnets.json`; `search.js` finds the best chance per width (`node fusion/stellarator/search.js id 30,40 300 1.5`); `alphas.py`, `test_all.py` follow fast helium in the coils' field, `alphas_eq.py` in a full-pressure equilibrium; `peak.py` finds the field at the magnets; `energy.py` the stored energy; `frame.py` the steel; `collect.py` gathers it into `magnets.json` and `shapes.json`. Set `SIMSOPT_FILES` to SIMSOPT's `tests/test_files` folder (and `COILSETS` for `energy.py`). Full-pressure shapes (`coils.FULL_PRESSURE`) also need the `virtual_casing` package, and `alphas_eq.py` needs `booz_xform`. `collect.py` still has paths from the first machine; the first 17 sets were not saved.
-- `freeb.py` re-solves a full-pressure plasma in VMEC++ free-boundary mode inside a coil set's field (needs `vmecpp` and `netCDF4`; `test_freeb.py` checks the set-up and, with `freeb_w7x.py`, the method on W7-X's own coils; results in `freeb.jsonl`). Its VMEC file for `QHR3` is made with `vmecpp` from `shapes/input.qh_r8_stable_beta3` (about a minute) and found through `WOUTS`.
+- `freeb.py` re-solves a full-pressure plasma in VMEC++ free-boundary mode inside a coil set's field (needs `vmecpp` and `netCDF4`; `FREEB_PRES` scales the pressure and `FREEB_STEPS` lowers it step by step from the 3% solve, checked by `test_freeb_steps.py`; `test_freeb.py` checks the set-up and, with `freeb_w7x.py`, the method on W7-X's own coils; results in `freeb.jsonl`). Its VMEC file for `QHR3` is made with `vmecpp` from `shapes/input.qh_r8_stable_beta3` (about a minute) and found through `WOUTS`.
 - `slowing.py` has the collision physics for fast helium (`test_slowing.py` checks it, no SIMSOPT needed); `alphas_slow.py` follows helium with collisions until it slows down or leaves (`test_alphas_slow.py`; results in `alphas_slow.jsonl`; needs `booz_xform`).
 - `balloon_vmec.py` runs the ideal-ballooning test straight on a VMEC file (no refit; needs SIMSOPT); `refit_check.py` shows how far a VMEC file refitted into DESC is from force balance.
 - `ballooning.py` runs DESC's ideal-ballooning test (results in `ballooning.jsonl`; `ballooning_qh4.py` solves the champion's shape at 4% for it). `ballooning_qh.py` reshapes a plasma for ballooning as well as Mercier (`shapes/input.qh_b8_ballooning_beta4` is its result).
